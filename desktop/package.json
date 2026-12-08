@@ -1,0 +1,73 @@
+{
+  "name": "auralith",
+  "productName": "Auralith",
+  "version": "1.1.2",
+  "description": "Procedural abstract wallpaper studio",
+  "author": {
+    "name": "d3isui",
+    "url": "https://github.com/d3isui"
+  },
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:linux": "electron-builder --linux AppImage deb --x64",
+    "dist:win": "electron-builder --win nsis portable --x64",
+    "dist": "electron-builder --linux AppImage deb --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "studio.auralith.app",
+    "productName": "Auralith",
+    "files": [
+      "main.js",
+      "preload.js",
+      "wallcmd.js",
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "linux": {
+      "category": "Graphics",
+      "icon": "build/icon.png",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "maintainer": "d3isui <d3isui@users.noreply.github.com>",
+      "synopsis": "Procedural abstract wallpaper studio"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "Auralith-${version}-portable.exe"
+    },
+    "fileAssociations": [
+      {
+        "ext": "auralith.json",
+        "name": "Auralith Project",
+        "role": "Editor"
+      }
+    ]
+  },
+  "homepage": "https://github.com/d3isui/auralith",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/d3isui/auralith.git"
+  }
+}

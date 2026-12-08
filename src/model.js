@@ -1,0 +1,488 @@
+/* Auralith — document model, style recipes, randomiser, locks, genetics. */
+const Model = (() => {
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const defaults = list => { const o = {}; list.forEach(d => o[d.id] = d.def); return o; };
+  const uid = () => 'L' + Math.random().toString(36).slice(2, 9);
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+  function applyMaterial(L, name) {
+    const T = TYPES[L.type], m = MATERIALS[name]; if (!m) return L;
+    MAT_KEYS.forEach(k => { L.p[k] = T.byId[k].def; }); L.p.envRef = .15; Object.assign(L.p, m); L.mat = name; return L;
+  }
+  function layer(type, p = {}, o = {}) {
+    const T = TYPES[type];
+    const L = { id: uid(), type, name: o.name || T.name, visible: true, solo: false, blend: o.blend || 0, palette: o.palette || 0, colorMode: o.solid ? 1 : 0, solid: o.solid || '#ffffff', seed: o.seed != null ? o.seed : Math.floor(Math.random() * 9999), mat: 'Flat colour', p: {}, mod: {} };
+    T.all.forEach(d => L.p[d.id] = d.def);
+    if (o.mat) applyMaterial(L, o.mat);
+    Object.assign(L.p, p); if (o.mod) L.mod = o.mod;
+    if (T.graph) L.graph = o.graph || Graph.template(o.template || 'Marble veins');
+    return L;
+  }
+  const modDefaults = () => [0, 3, 2, 5].map((t, i) => ({ ...defaults(MODDEF), type: t, scale: [1, 1, 1, 2][i], phase: i * 3.7 }));
+  function blank() {
+    return {
+      app: 'auralith', v: 3, name: 'Untitled', seed: 1,
+      canvas: { w: 3840, h: 2160, label: '4K UHD', bg: '#0a0a10', time: 0 },
+      view: defaults(VIEW),
+      monitors: { enabled: false, mode: 'span', vary: false, list: [{ name: 'Left', w: 2560, h: 1440, x: 0, y: 0 }, { name: 'Right', w: 2560, h: 1440, x: 2560, y: 0 }] },
+      palettes: [Color.fromHexList(...PALETTES[0])], layers: [], light: defaults(LIGHT), mods: modDefaults(), fx: defaults(FX), locks: {},
+      out: { format: 'png', quality: .92, ss: 2, fit: 'fill' }
+    };
+  }
+  /* Bring a loaded or older document up to the current shape. */
+  function normalize(d) {
+    const b = blank(); const out = { ...b, ...d };
+    out.canvas = { ...b.canvas, ...(d.canvas || {}) }; out.view = { ...b.view, ...(d.view || {}) }; out.light = { ...b.light, ...(d.light || {}) };
+    out.fx = { ...b.fx, ...(d.fx || {}) }; out.out = { ...b.out, ...(d.out || {}) }; out.locks = d.locks || {};
+    out.monitors = { ...b.monitors, ...(d.monitors || {}) };
+    out.mods = b.mods.map((m, i) => ({ ...m, ...((d.mods || [])[i] || {}) }));
+    out.palettes = (d.palettes && d.palettes.length ? d.palettes : b.palettes).slice(0, 8).map(p => ({ interp: 'oklab', ease: 'linear', name: 'Palette', ...p, stops: (p.stops || []).map(s => ({ p: +s.p || 0, c: s.c || '#000000' })).sort((x, y) => x.p - y.p) }));
+    const legacy = (d.v | 0) < 2; out.v = 3;
+    /* until v3 the export default was 1x, which leaves stair-stepped edges; move those projects to 2x once */
+    if ((d.v | 0) < 3 && out.out.ss == 1) out.out.ss = 2;
+    out.layers = (d.layers || []).filter(L => TYPES[L.type]).map(L => { if (legacy && L.p && (L.p.palMode == null || L.p.palMode == 2)) L = { ...L, p: { ...L.p, palMode: 3 } }; const n = layer(L.type); const r = { ...n, ...L, p: { ...n.p, ...(L.p || {}) }, mod: L.mod || {} }; if (TYPES[r.type].graph) r.graph = Graph.sanitize(r.graph); else delete r.graph; return r; });
+    out.canvas.w = clamp(Math.round(out.canvas.w) || 1920, 16, 32768); out.canvas.h = clamp(Math.round(out.canvas.h) || 1080, 16, 32768);
+    return out;
+  }
+
+  /* ---------- locks ---------- */
+  const Lock = {
+    has: (doc, key) => !!doc.locks[key],
+    toggle: (doc, key) => { if (doc.locks[key]) delete doc.locks[key]; else doc.locks[key] = 1; },
+    layerParam: (doc, L, d) => !!(doc.locks['L:' + L.id] || doc.locks['Q:' + L.id + ':' + d.g] || doc.locks['P:' + L.id + ':' + d.id]),
+    sect: (doc, s, id) => !!(doc.locks['S:' + s] || (id != null && doc.locks[{ fx: 'F:', light: 'G:', view: 'V:' }[s] + id])),
+    mod: (doc, k, id) => !!(doc.locks['S:mods'] || doc.locks['M:' + k + ':' + id])
+  };
+  /* Copies every locked value from `base` into `d`, so locks survive any random operation. */
+  function enforceLocks(d, base) {
+    const lk = base.locks; d.locks = clone(lk);
+    if (lk['S:palettes']) d.palettes = clone(base.palettes);
+    ['fx', 'light', 'view'].forEach(s => { const pre = { fx: 'F:', light: 'G:', view: 'V:' }[s]; if (lk['S:' + s]) d[s] = clone(base[s]); else for (const id in base[s]) if (lk[pre + id]) d[s][id] = base[s][id]; });
+    base.mods.forEach((m, k) => { for (const id in m) if (lk['S:mods'] || lk['M:' + k + ':' + id]) d.mods[k][id] = m[id]; });
+    if (lk['S:layers']) {
+      const byId = {}; d.layers.forEach(L => byId[L.id] = L);
+      d.layers = base.layers.map(bl => { const n = byId[bl.id] && byId[bl.id].type == bl.type ? byId[bl.id] : clone(bl); n.type = bl.type; n.blend = bl.blend; n.visible = bl.visible; return n; });
+    }
+    base.layers.forEach((bl, i) => {
+      let n = d.layers.find(L => L.id == bl.id);
+      if (lk['L:' + bl.id]) { if (n) Object.assign(n, clone(bl)); else d.layers.splice(Math.min(i, d.layers.length), 0, clone(bl)); return; }
+      if (!n || n.type != bl.type) return;
+      TYPES[bl.type].all.forEach(def => { if (lk['Q:' + bl.id + ':' + def.g] || lk['P:' + bl.id + ':' + def.id]) { n.p[def.id] = bl.p[def.id]; if (bl.mod[def.id]) n.mod[def.id] = bl.mod[def.id].slice(); else delete n.mod[def.id]; } });
+      if (lk['Q:' + bl.id + ':color']) { n.palette = bl.palette; n.colorMode = bl.colorMode; n.solid = bl.solid; }
+      if (lk['Q:' + bl.id + ':mat']) n.mat = bl.mat;
+      if (lk['Q:' + bl.id + ':gen']) { n.seed = bl.seed; if (bl.graph) n.graph = clone(bl.graph); }
+    });
+    for (const k in d.locks) { const m = k.match(/^[LPQ]:([^:]+)/); if (m && !d.layers.some(L => L.id == m[1])) delete d.locks[k]; }
+    return d;
+  }
+
+  /* ---------- random helpers ---------- */
+  function H(rng) {
+    const R = (a, b) => a + (b - a) * rng();
+    const h = {
+      R, I: (a, b) => Math.floor(R(a, b + 1)), pick: a => a[Math.floor(rng() * a.length)], chance: p => rng() < p, rng,
+      gauss: () => { let u = 0; for (let i = 0; i < 4; i++) u += rng(); return (u - 2) * 1.22; },
+      seed: () => Math.floor(rng() * 99999)
+    };
+    h.pal = mood => randPalette(h, mood);
+    return h;
+  }
+  const palC = p => p.stops.reduce((s, st) => s + Color.rgb2oklch(Color.hex2rgb(st.c))[1], 0) / p.stops.length;
+  const palL = p => p.stops.map(s => Color.rgb2oklab(Color.hex2rgb(s.c))[0]);
+  function randPalette(h, mood = 'night') {
+    if (h.chance(.38)) {
+      const fits = PALETTES.filter(([, list]) => { const p = Color.fromHexList('', list), l = palL(p), mn = Math.min(...l), mx = Math.max(...l);
+        return mood == 'night' ? l[0] < .28 && mx > .7 : mood == 'deep' ? l[0] < .2 : mood == 'pastel' ? mn > .55 : mood == 'vivid' ? mx - mn > .3 && palC(p) > .085 : true; });
+      if (fits.length) { const [n, list] = h.pick(fits); return Color.fromHexList(n, list); }
+    }
+    const type = h.pick(['Analogous', 'Analogous', 'Analogous', 'Complementary', 'Complementary', 'Split complement', 'Split complement', 'Triadic', 'Monochrome', 'Tetradic', 'Accented analogous', 'Accented analogous']);
+    const M = { night: [.05, .12, .82, .95, .13, .2], vivid: [.26, .4, .84, .95, .17, .26], pastel: [.7, .78, .93, .97, .05, .1], deep: [.03, .08, .5, .7, .11, .19], light: [.5, .62, .95, .98, .07, .13] }[mood] || [.05, .12, .82, .95, .13, .2];
+    return Color.harmony({ hue: h.R(0, 360), type, stops: h.I(4, 6), chroma: h.R(M[4], M[5]), lMin: h.R(M[0], M[1]), lMax: h.R(M[2], M[3]), shape: 'ramp', hueDrift: h.R(-30, 40) });
+  }
+  const palHex = (pal, t) => Color.rgb2hex(Color.sample(pal, t));
+
+  /* ---------- style recipes ---------- */
+  const RECIPES = {
+    silkDunes: { name: 'Silk Dunes', make(h) {
+      const pal = h.pal(h.pick(['night', 'vivid', 'vivid']));
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [
+        layer('gradient', { gType: 0, rot: h.R(-25, 25), gNoise: h.R(0, .3), palScale: .55, palOff: h.R(0, .15), palMode: 0 }, { name: 'Sky' }),
+        layer('ribbons', { rMode: 0, rCount: h.I(5, 11), rAmp: h.R(.5, 1.3), rFreq: h.R(.45, 1.5), rSpread: h.R(.95, 1.25), rThick: h.R(.35, 1.1), rShade: h.R(.5, .95), rShadow: h.R(.25, .6), rChaos: h.R(.1, .9), rot: h.R(-18, 18), oy: h.R(-.12, .05), palScale: .95, lit: .55, relief: .45 }, { mat: 'Satin', name: 'Dunes' })
+      ], fx: { grain: h.R(.07, .16), vig: h.R(.1, .3), bloom: h.R(0, .2) } };
+    } },
+    liquidMarble: { name: 'Liquid Marble', make(h) {
+      const pal = h.pal(h.pick(['night', 'vivid', 'deep']));
+      return { palettes: [pal], layers: [
+        layer('noise', { nWarp: h.R(.5, .95), nWarpIter: h.I(2, 3), nOct: h.R(3.5, 6), nContrast: h.R(1.5, 2.4), scale: h.R(.9, 2), palScale: h.R(1.3, 2.8), palMode: 2, rot: h.R(-180, 180), relief: h.R(.3, .65) }, { mat: h.pick(['Glossy plastic', 'Ceramic glaze', 'Liquid', 'Satin']), name: 'Marble', mod: h.chance(.5) ? { palOff: [0, 0, h.R(.2, .5), 0] } : {} })
+      ], fx: { bloom: h.R(.05, .25), grain: h.R(.03, .1), vig: h.R(.1, .35), contrast: 1.06 } };
+    } },
+    chromeFluid: { name: 'Chrome Fluid', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night', 'pastel']));
+      const L = layer('noise', { nWarp: h.R(.35, .8), nWarpIter: 2, nOct: h.R(1.6, 3), nContrast: 1.6, scale: h.R(1.1, 2.4), relief: h.R(.55, 1), palScale: h.R(.8, 1.6), rot: h.R(-180, 180), irid: h.chance(.4) ? h.R(.3, .8) : 0, iridScale: h.R(.6, 2) }, { mat: 'Polished chrome', name: 'Chrome' });
+      return { palettes: [pal], layers: [L], light: { env: h.pick([0, 1, 5, 5, 3]), envRot: h.R(-180, 180), envInt: h.R(.9, 1.4) }, fx: { bloom: h.R(.15, .4), bloomThr: .8, contrast: 1.1, grain: .05, vig: .3, tonemap: 1 } };
+    } },
+    aurora: { name: 'Aurora', make(h) {
+      const sky = Color.harmony({ hue: h.R(210, 280), type: 'Analogous', stops: 4, chroma: .09, lMin: .03, lMax: .3 }), glow = h.pal('vivid');
+      return { palettes: [sky, glow], bg: '#02030a', layers: [
+        layer('gradient', { gType: 0, palMode: 0, gNoise: .2 }, { name: 'Night sky' }),
+        layer('noise', { nBasis: 0, nOct: 4, nWarp: h.R(.2, .5), nContrast: h.R(2, 2.8), rot: 90 + h.R(-14, 14), stretch: h.R(1.6, 2.6), scale: h.R(.8, 1.5), opacity: h.R(.7, 1), mask: 2, maskSize: .5, maskFeather: .9, maskY: h.R(-.1, .2), maskInv: 1, emit: .25, vBias: -1 }, { blend: 2, palette: 1, name: 'Curtains', mod: { opacity: [.5, 0, 0, 0] } }),
+        layer('noise', { nBasis: 1, nOct: 3, nWarp: .3, nContrast: 2.2, rot: 90 + h.R(-10, 10), stretch: 2.4, scale: 1.2, opacity: .45, palOff: .2, mask: 3, maskSize: .3, maskFeather: 1, maskY: .1, vBias: -1.4 }, { blend: 2, palette: 1, name: 'Rays' }),
+        layer('stars', { stDensity: h.R(.2, .4), stSize: .7, stGlow: .6, stFlare: .1, scale: h.R(.7, 1.2) }, { blend: 8, solid: '#dfe8ff', name: 'Stars' })
+      ], fx: { bloom: h.R(.4, .8), bloomThr: .55, grain: .08, vig: .35 } };
+    } },
+    lowPoly: { name: 'Low-Poly Crystal', make(h) {
+      const pal = h.pal(h.pick(['night', 'vivid', 'vivid']));
+      return { palettes: [pal], layers: [layer('lowpoly', { scale: h.R(.8, 2.2), lpJitter: h.R(.6, .95), lpVar: h.R(.8, 2.6), lpRand: h.R(.1, .32), lpEdge: h.chance(.25) ? h.R(.2, .5) : 0, lit: h.R(.6, .95), relief: h.R(.5, 1), rot: h.R(-30, 30) }, { mat: h.pick(['Satin', 'Glossy plastic', 'Matte paper']), name: 'Facets' })], fx: { vig: h.R(.15, .4), grain: .06 } };
+    } },
+    bokeh: { name: 'Bokeh Night', make(h) {
+      const bgp = h.pal('deep'), lights = h.pal('vivid');
+      return { palettes: [bgp, lights], bg: palHex(bgp, 0), layers: [
+        layer('gradient', { gType: 5, gPoints: 5, gSharp: 2.2, palScale: .8 }, { name: 'Backdrop' }),
+        layer('shapes', { sShape: h.pick([0, 0, 0, 4]), sSize: h.R(.8, 1.3), sSizeVar: .5, sSoft: h.R(.12, .4), sLayers: 4, sDepth: .8, sFill: h.R(.3, .55), sAlphaVar: .7, scale: h.R(.9, 1.6), opacity: h.R(.45, .75), sGrad: .5 }, { blend: 2, palette: 1, name: 'Bokeh' }),
+        layer('shapes', { sShape: 1, sSize: .9, sSizeVar: .6, sSoft: .1, sRing: .08, sLayers: 2, sFill: .25, scale: 1.3, opacity: .35 }, { blend: 8, palette: 1, name: 'Rings' })
+      ], fx: { bloom: h.R(.4, .8), bloomThr: .6, grain: .1, vig: .4, ca: h.R(0, .2) } };
+    } },
+    topoPaper: { name: 'Topographic', make(h) {
+      const pal = h.pal(h.pick(['night', 'vivid', 'pastel'])), lines = h.chance(.3);
+      if (lines) return { palettes: [pal], bg: palHex(pal, .04), layers: [
+        layer('gradient', { gType: 1, palScale: .35, palMode: 0, scale: 1.4 }, { name: 'Ground' }),
+        layer('contour', { ctFill: 0, ctLines: h.I(14, 32), ctWidth: h.R(.7, 1.6), ctOct: h.R(2, 3.5), ctWarp: h.R(.2, .7), scale: h.R(.9, 1.8), palOff: .35, palScale: .65, emit: .3 }, { name: 'Contours' })], fx: { bloom: .25, grain: .1, vig: .35 } };
+      return { palettes: [pal], layers: [layer('contour', { ctFill: 1, ctLines: h.I(7, 16), ctOct: h.R(2, 3.6), ctWarp: h.R(.2, .7), ctInk: h.R(0, .25), ctShade: h.R(.4, .8), scale: h.R(.9, 2), relief: h.R(.55, 1), rot: h.R(-180, 180) }, { mat: 'Matte paper', name: 'Terraces' })], fx: { grain: .14, vig: .2 } };
+    } },
+    paperCut: { name: 'Paper Cut', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night', 'pastel'])), n = h.I(4, 7), seed = h.seed(), sc = h.R(1.1, 2.2), rev = h.chance(.5), layers = [];
+      const col = t => palHex(pal, rev ? 1 - t : t), ang = h.R(-110, -50), ox = h.R(-.2, .2), oy = h.R(-.15, .15);
+      for (let i = 0; i < n; i++) layers.push(layer('noise', { nOct: h.R(2, 3.2), nWarp: .25, nContrast: 1.5, scale: sc, ox, oy, cut: 1, cutLevel: .3 + i * (.42 / n), cutSoft: .002, bevel: .8, bevelW: .012, shOp: .5, shDist: .014, shBlur: .03, shAng: ang, relief: .5, microAmt: .3 }, { seed, solid: col((i + 1) / n), mat: 'Matte paper', name: 'Sheet ' + (i + 1) }));
+      return { palettes: [pal], bg: col(0), layers, keepSeeds: true, fx: { grain: .12, vig: .2 } };
+    } },
+    glassOrbs: { name: 'Glass Drops', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'vivid', 'night']));
+      return { palettes: [pal], layers: [
+        layer('gradient', { gType: 5, gPoints: h.I(5, 8), gSharp: h.R(2, 3), gNoise: .25 }, { name: 'Backdrop' }),
+        layer('stripes', { lnMode: h.pick([0, 1, 4]), lnDuty: .12, scale: h.R(.6, 1.4), rot: h.R(-45, 45), opacity: .22, lnVar: 0 }, { blend: 4, solid: '#ffffff', name: 'Guide lines' }),
+        layer('blobs', { bCount: h.I(5, 10), bSize: h.R(.6, 1.15), bSizeVar: .6, bSmooth: h.R(.3, .8), bSpread: h.R(.7, 1), shOp: .3, shDist: .02, shBlur: .05, sat: .6, bri: 1.25, refract: h.R(.04, .09), relief: .8 }, { mat: 'Clear glass', name: 'Glass' })
+      ], fx: { bloom: .25, bloomThr: .85, ca: .08, grain: .06, vig: .2 } };
+    } },
+    neonStrings: { name: 'Neon Waveform', make(h) {
+      const pal = h.pal('vivid');
+      return { palettes: [pal], bg: '#04040a', layers: [
+        layer('gradient', { gType: 1, palScale: .2, palMode: 0, bri: .35, scale: 1.3 }, { name: 'Glow floor' }),
+        layer('strings', { sgCount: h.I(22, 48), sgAmp: h.R(.9, 2), sgFreq: h.R(1, 2.6), sgFocus: h.R(.6, 2), sgCoh: h.R(.06, .2), sgWidth: h.R(.7, 1.4), sgGlow: h.R(.3, .8), sgRidge: h.chance(.5) ? 1 : 0, sgOcc: 1, sgSpread: h.R(.75, 1), emit: h.R(.6, 1.4), palScale: 1, oy: h.R(-.05, .08) }, { name: 'Waveform' })
+      ], fx: { bloom: h.R(.5, 1), bloomThr: .5, bloomRad: .7, grain: .1, vig: .45 } };
+    } },
+    stainedGlass: { name: 'Stained Glass', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night']));
+      return { palettes: [pal], layers: [
+        layer('cells', { cMode: h.pick([0, 0, 3]), scale: h.R(.8, 1.9), cEdge: h.R(.02, .045), cSeam: .92, cCoh: h.R(.3, .7), cCohScale: h.R(.8, 2.5), cBevel: h.R(.06, .16), cVar: .5, relief: .45 }, { mat: h.pick(['Ceramic glaze', 'Glossy plastic']), name: 'Panes' }),
+        layer('gradient', { gType: 1, scale: h.R(.7, 1.2), ox: h.R(-.4, .4), oy: h.R(-.2, .2), opacity: .55, invert: 1 }, { blend: 4, solid: '#ffffff', name: 'Backlight' })
+      ], fx: { bloom: .2, grain: .07, vig: .4 } };
+    } },
+    meshGradient: { name: 'Mesh Gradient', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'vivid', 'pastel', 'night'])), pal2 = h.pal('vivid');
+      const layers = [layer('gradient', { gType: 5, gPoints: h.I(4, 8), gSharp: h.R(1.8, 3.2), gNoise: h.R(.1, .5), gNoiseScale: h.R(.6, 1.6) }, { name: 'Mesh' })];
+      if (h.chance(.5)) layers.push(layer('gradient', { gType: 5, gPoints: 5, gSharp: 2.4, gNoise: .3, opacity: h.R(.3, .6) }, { blend: h.pick([3, 4, 2]), palette: 1, name: 'Glow' }));
+      return { palettes: [pal, pal2], layers, fx: { grain: h.R(.14, .26), grainSize: 1.4, vig: 0 } };
+    } },
+    flowField: { name: 'Flow Field', make(h) {
+      const pal = h.pal(h.pick(['night', 'vivid', 'deep']));
+      return { palettes: [pal], layers: [layer('flow', { fScale: h.R(.7, 2.2), fLen: h.R(.8, 2), fStreak: h.R(18, 60), fContrast: h.R(1.2, 2), fBlend: h.R(.25, .6), fSteps: 20, scale: h.R(.9, 1.6), palScale: h.R(1, 1.8), relief: h.R(.4, .75), lit: .8 }, { mat: h.pick(['Satin', 'Velvet', 'Oil on canvas', 'Brushed metal']), name: 'Flow' })], fx: { contrast: 1.08, grain: .07, vig: .3 } };
+    } },
+    nebula: { name: 'Nebula', make(h) {
+      const deep = h.pal('deep'), hot = h.pal('vivid');
+      return { palettes: [deep, hot], bg: '#000003', layers: [
+        layer('noise', { nWarp: h.R(.5, .85), nWarpIter: 3, nOct: 6, nContrast: 2.1, scale: h.R(1, 1.8), vBias: -.5 }, { name: 'Dust' }),
+        layer('noise', { nBasis: 1, nWarp: .6, nOct: 5, nContrast: 2.2, scale: h.R(1.2, 2), opacity: h.R(.45, .8), mask: 5, maskSize: .6, maskFeather: .6, vBias: -1.2, emit: .2 }, { blend: 2, palette: 1, name: 'Filaments' }),
+        layer('stars', { stDensity: h.R(.3, .5), stSize: .6, stVar: .9, stGlow: .7, stFlare: h.R(.1, .4), stLayers: 4, scale: h.R(.8, 1.2) }, { blend: 8, solid: '#ffffff', name: 'Stars' })
+      ], fx: { bloom: h.R(.4, .7), bloomThr: .6, grain: .09, vig: .45, saturation: 1.1 } };
+    } },
+    geoTiles: { name: 'Geometric Tiles', make(h) {
+      const pal = h.pal(h.pick(['night', 'vivid', 'pastel']));
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('tiles', { tPattern: h.pick([0, 2, 2, 3, 3, 4, 6, 7, 7]), scale: h.R(.6, 1.8), tGap: h.R(.02, .09), tRound: h.R(0, .5), tCoh: h.R(.6, .95), tCohScale: h.R(1, 4), tBevel: h.R(.05, .2), tSeam: h.R(.5, .9), tGrad: h.R(-.2, .2), tSizeVar: h.chance(.35) ? h.R(.2, .6) : 0, rot: h.pick([0, 0, 15, 30, 45]), relief: h.R(.4, .8), lit: .85 }, { mat: h.pick(['Satin', 'Glossy plastic', 'Ceramic glaze', 'Matte paper']), name: 'Tiles', mod: h.chance(.5) ? { tGap: [h.R(.2, .5), 0, 0, 0] } : {} })], fx: { vig: h.R(.2, .45), grain: .06 } };
+    } },
+    mandala: { name: 'Kaleidoscope', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night'])), t = h.pick(['noise', 'cells', 'waves', 'flow']);
+      const p = { sym: 4, symN: h.pick([5, 6, 8, 10, 12, 16]), scale: h.R(.7, 1.6), ox: h.R(-.3, .3), oy: h.R(-.3, .3), relief: h.R(.4, .8), palScale: h.R(1.2, 2.4), twist: h.R(-1.2, 1.2) };
+      if (t == 'noise') Object.assign(p, { nWarp: .6, nContrast: 2 }); if (t == 'cells') Object.assign(p, { cMode: h.pick([0, 3, 4]), cCoh: .4 });
+      return { palettes: [pal], layers: [layer(t, p, { mat: h.pick(['Hammered foil', 'Pearl', 'Ceramic glaze', 'Holographic foil']), name: 'Mandala' })], light: { env: h.pick([0, 1, 5]) }, fx: { bloom: .3, vig: .5, grain: .06 } };
+    } },
+    fractal: { name: 'Fractal Bloom', make(h) {
+      const pal = h.pal(h.pick(['night', 'vivid', 'deep'])), c = h.pick([[-.8, .156], [-.4, .6], [.285, .01], [-.70176, -.3842], [-.835, -.2321], [-.7269, .1889], [.355, .355], [-.75, .11], [-.1, .651]]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('fractal', { frType: 0, frCx: c[0], frCy: c[1], frIter: 180, frColor: h.pick([0, 0, 2]), scale: h.R(.9, 1.7), rot: h.R(-180, 180), palScale: h.R(1.5, 3.5), palMode: 2, relief: .5, emit: .15, lit: .5 }, { mat: 'Glossy plastic', name: 'Julia set' })], fx: { bloom: h.R(.3, .6), bloomThr: .65, vig: .4, grain: .05 } };
+    } },
+    ripple: { name: 'Ripple Pool', make(h) {
+      const pal = h.pal(h.pick(['night', 'pastel', 'vivid']));
+      return { palettes: [pal], layers: [layer('waves', { wMode: h.pick([0, 0, 2]), wCount: h.I(2, 4), wFreq: h.R(3.5, 9), wDecay: h.R(0, .6), wSharp: h.R(-.3, 1), wDetune: .2, relief: h.R(.4, .7), palScale: h.R(.9, 1.5), scale: h.R(.9, 1.5) }, { mat: h.pick(['Pearl', 'Liquid', 'Satin', 'Wax / jade']), name: 'Ripples' })], fx: { bloom: .15, vig: .3, grain: .05 } };
+    } },
+    sunburst: { name: 'Retro Sunburst', make(h) {
+      const pal = h.pick([Color.fromHexList(...PALETTES[22]), Color.fromHexList(...PALETTES[16]), Color.fromHexList(...PALETTES[9]), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [
+        layer('rays', { ryMode: 0, ryCount: h.I(10, 32), ryJitter: h.R(0, .5), ryVar: h.R(.3, .9), ryTwist: h.chance(.3) ? h.R(-.5, .5) : 0, oy: h.R(-.45, 0), ox: h.R(-.3, .3), palScale: 1 }, { name: 'Rays' }),
+        layer('stripes', { lnMode: 4, lnDuty: h.R(.3, .7), scale: h.R(1.2, 2.5), oy: h.R(-.45, 0), opacity: .18, lnVar: 0 }, { blend: 3, solid: '#ffffff', name: 'Rings' }),
+        layer('gradient', { gType: 1, scale: 1.3, opacity: .5 }, { blend: 4, solid: '#ffffff', name: 'Hot spot' })
+      ], fx: { grain: h.R(.2, .32), grainSize: 1.6, halftone: h.chance(.5) ? h.R(.15, .35) : 0, htSize: 7, vig: .3, fade: .15 } };
+    } },
+    holoFoil: { name: 'Holo Foil', make(h) {
+      const pal = h.pick([Color.fromHexList(...PALETTES[6]), Color.fromHexList(...PALETTES[35]), h.pal('pastel')]);
+      return { palettes: [pal], layers: [layer('noise', { nOct: h.R(1.8, 3), nWarp: h.R(.4, .8), nContrast: 1.6, scale: h.R(1, 2.2), relief: h.R(.4, .8), iridScale: h.R(1.4, 3.2), rot: h.R(-180, 180) }, { mat: 'Holographic foil', name: 'Foil' })], light: { env: 4, envInt: 1.2 }, fx: { bloom: .2, ca: .1, grain: .08, vig: .25 } };
+    } },
+    inkWater: { name: 'Ink in Water', make(h) {
+      const ink = h.pal(h.pick(['vivid', 'night'])), paper = h.pick(['#f3efe6', '#eef1f4', '#f6ead9', '#e9efe8']);
+      const mk = (o, hue, name) => layer('noise', { nWarp: h.R(.8, 1), nWarpIter: 3, nOct: 5, nContrast: 1.9, scale: h.R(1.2, 2.2), cut: 1, cutLevel: h.R(.5, .6), cutSoft: h.R(.1, .2), opacity: o, hue, palOff: .15, palScale: .7, palMode: 0, invert: 1, sat: 1.2 }, { blend: 1, name });
+      return { palettes: [ink], bg: paper, layers: [mk(.95, 0, 'Ink'), mk(.7, h.R(25, 70), 'Second ink'),
+        layer('noise', { nOct: 2, scale: 3, opacity: .1, micro: 3, microAmt: .6, lit: 1, relief: .1, rough: 1, spec: 0, envRef: 0 }, { blend: 1, solid: '#ffffff', name: 'Paper tooth' })], fx: { grain: .16, vig: .12, fade: .08 } };
+    } },
+    silkFolds: { name: 'Silk Folds', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night', 'deep']));
+      return { palettes: [pal], layers: [layer('ribbons', { rMode: 2, rCount: h.I(5, 12), rAmp: h.R(.5, 1.3), rFreq: h.R(.5, 1.6), rThick: h.R(.05, .3), rTwist: h.R(.3, 1.6), rShade: h.R(.5, .9), rot: h.R(-180, 180), scale: h.R(.8, 1.5), relief: h.R(.5, .9), warp: h.R(0, .3) }, { mat: h.pick(['Satin', 'Velvet', 'Pearl']), name: 'Silk' })], fx: { vig: .3, grain: .05, bloom: .1 } };
+    } },
+    ribbonTwist: { name: 'Twisting Ribbons', make(h) {
+      const bgp = h.pal(h.pick(['deep', 'pastel'])), pal = h.pal('vivid');
+      return { palettes: [bgp, pal], layers: [
+        layer('gradient', { gType: 5, gPoints: 4, palScale: .7 }, { name: 'Backdrop' }),
+        layer('ribbons', { rMode: 1, rCount: h.I(3, 7), rThick: h.R(.9, 1.7), rTwist: h.R(.6, 1.6), rAmp: h.R(.6, 1.4), rFreq: h.R(.4, 1), rSpread: h.R(.5, 1), rShade: .8, rShadow: .6, shOp: .35, shDist: .02, shBlur: .05, rot: h.R(-30, 30), relief: .7, lit: .85 }, { palette: 1, mat: h.pick(['Glossy plastic', 'Satin', 'Pearl']), name: 'Ribbons' })
+      ], fx: { vig: .25, grain: .06, bloom: .12 } };
+    } },
+    opArt: { name: 'Op-Art Lines', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night']));
+      return { palettes: [pal], bg: palHex(pal, .02), mods: [{ type: h.pick([3, 0, 7]), scale: h.R(.8, 2), contrast: 2 }], layers: [
+        layer('stripes', { lnMode: h.pick([0, 0, 4, 2]), lnDuty: .45, lnWave: h.R(.3, 1.1), lnWaveFreq: h.R(.5, 2), lnVar: h.R(.3, 1), scale: h.R(.7, 1.6), rot: h.R(-60, 60), warp: h.R(0, .35), lit: .7, relief: .6, palOff: .25, palScale: .75 }, { mat: 'Satin', name: 'Lines', mod: { lnDuty: [h.R(.5, .9), 0, 0, 0] } })
+      ], fx: { vig: .35, grain: .08 } };
+    } },
+    dew: { name: 'Bubble Wrap', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'pastel', 'night']));
+      return { palettes: [pal], layers: [
+        layer('gradient', { gType: 5, gPoints: 6, gNoise: .3 }, { name: 'Backdrop' }),
+        layer('cells', { cMode: 4, scale: h.R(.6, 1.5), cJitter: h.R(.5, 1), cVar: .3, cCoh: .8, relief: .9, refract: h.R(.03, .07), sat: .7, bri: 1.2 }, { mat: 'Clear glass', name: 'Lenses' })
+      ], fx: { bloom: .2, ca: .06, vig: .25, grain: .05 } };
+    } },
+    lavaLamp: { name: 'Lava Lamp', make(h) {
+      const deep = h.pal('deep'), hot = h.pal('vivid');
+      const blob = (o, bl, sc) => layer('blobs', { bCount: h.I(5, 9), bSize: h.R(.7, 1.3), bSizeVar: .6, bSmooth: h.R(.6, 1), bSpread: h.R(.7, 1), bEdge: h.R(.45, .9), bInner: h.R(.4, .8), scale: sc, opacity: o, emit: .05, drift: .25 }, { blend: bl, palette: 1, name: 'Wax' });
+      return { palettes: [deep, hot], bg: palHex(deep, 0), layers: [layer('gradient', { gType: 5, gPoints: 4, palScale: .6 }, { name: 'Lamp' }), blob(.85, 2, h.R(1, 1.4)), blob(.3, 2, h.R(.6, .9))], fx: { bloom: h.R(.25, .45), bloomThr: .7, grain: .08, vig: .4 } };
+    } },
+    frostedPanels: { name: 'Frosted Panels', make(h) {
+      const pal = h.pal('vivid');
+      return { palettes: [pal], layers: [
+        layer('gradient', { gType: 5, gPoints: h.I(5, 8), gSharp: 2.6, gNoise: .3 }, { name: 'Colour wash' }),
+        layer('shapes', { sShape: 0, sSize: 1.2, sSizeVar: .4, sSoft: .3, sLayers: 2, sFill: .4, scale: 1.8, opacity: .7 }, { blend: 2, name: 'Glow spots' }),
+        layer('tiles', { tPattern: h.pick([0, 0, 2, 6]), scale: h.R(2, 3.6), tGap: h.R(.04, .09), tRound: h.R(.2, .5), tSizeVar: h.R(0, .5), tDrop: h.R(.1, .35), tCut: 1, tBevel: .05, shOp: .3, shDist: .012, shBlur: .04, sat: .5, bri: 1.25, relief: .3, rot: h.pick([0, 0, 12, -8]) }, { mat: 'Frosted glass', name: 'Panels' })
+      ], fx: { bloom: .15, grain: .07, vig: .2 } };
+    } },
+    neonGrid: { name: 'Neon Grid', make(h) {
+      const pal = h.pick([PAL('Synthwave'), PAL('Neon Tokyo'), h.pal('vivid')]);
+      return { palettes: [pal], bg: '#04020c', layers: [
+        layer('gradient', { gType: 0, palScale: .3, palMode: 0, bri: .5 }, { name: 'Horizon' }),
+        layer('stripes', { lnMode: 1, lnDuty: h.R(.03, .07), scale: h.R(1.1, 2), warp: h.R(.15, .5), warpScale: h.R(.8, 2), rot: h.R(-20, 20), emit: 1.6, palOff: .35, palScale: .65, lnVar: .8, lnGrad: .6, mask: 1, maskSize: .75, maskFeather: .7 }, { name: 'Grid', blend: 8 }),
+        layer('stripes', { lnMode: 4, lnDuty: .05, scale: h.R(.4, .8), emit: 1.2, opacity: .7, palOff: .5, lnVar: 1, oy: h.R(-.2, .2) }, { name: 'Rings', blend: 8 })
+      ], fx: { bloom: h.R(.6, 1), bloomThr: .45, bloomRad: .75, grain: .1, vig: .5, ca: .1 } };
+    } },
+    confetti: { name: 'Confetti', make(h) {
+      const pal = h.pick([PAL('Candy Shop'), PAL('Retro Print'), PAL('Risograph'), h.pal('vivid')]), bg = h.pick(['#f6f1e7', '#fdf6ec', '#eef2f3', '#1c1b22']);
+      const sh = (s, sc) => layer('shapes', { sShape: s, sSize: h.R(.35, .6), sSizeVar: .6, sSoft: 0, sLayers: 2, sDepth: 0, sFill: h.R(.3, .55), sRotVar: 1, sCoh: 0, sAlphaVar: 0, sRing: .25, scale: sc, shOp: .22, shDist: .008, shBlur: .012 }, { name: 'Pieces' });
+      return { palettes: [pal], bg, layers: [sh(h.pick([2, 3, 8]), h.R(.9, 1.4)), sh(h.pick([7, 6, 1]), h.R(1.2, 1.8)), sh(0, h.R(1.6, 2.4))], fx: { grain: .1, vig: .08 } };
+    } },
+    carbonWeave: { name: 'Carbon Weave', make(h) {
+      const pal = h.pick([PAL('Carbon'), PAL('Graphite'), PAL('Indigo Dye')]);
+      return { palettes: [pal], bg: '#050506', layers: [
+        layer('tiles', { tPattern: 4, scale: h.R(3, 5.5), tGap: .02, tRound: .1, tBevel: .35, tCoh: 0, tGrad: h.R(.6, 1), tSeam: .9, relief: .7, palScale: .9 }, { mat: h.pick(['Glossy plastic', 'Anodized aluminium']), name: 'Weave' }),
+        layer('gradient', { gType: 1, scale: 1.4, ox: h.R(-.4, .4), oy: h.R(-.2, .3), opacity: .6, invert: 1 }, { blend: 4, solid: '#ffffff', name: 'Sheen' })
+      ], fx: { vig: .5, grain: .06, contrast: 1.12 } };
+    } },
+    oilSlick: { name: 'Oil Slick', make(h) {
+      return { palettes: [PAL('Carbon')], bg: '#020203', layers: [layer('noise', { nOct: h.R(1.6, 2.6), nWarp: h.R(.6, .95), nWarpIter: 3, nContrast: 1.4, scale: h.R(1.2, 2.4), relief: h.R(.5, .9), irid: 1, iridScale: h.R(2.2, 3.6), metal: .9, rough: .12, microAmt: 0, rot: h.R(-180, 180) }, { mat: 'Holographic foil', name: 'Slick' })], light: { env: h.pick([0, 4]), envInt: 1.3 }, fx: { bloom: .2, vig: .45, grain: .06, saturation: 1.2 } };
+    } },
+    blueprint: { name: 'Blueprint', make(h) {
+      const ink = h.pick(['#cfe4ff', '#e8f1ff', '#bfe9ff']), bg = h.pick(['#0d2a52', '#10335f', '#0b2440', '#1a2a3a']);
+      return { palettes: [PAL('Indigo Dye')], bg, layers: [
+        layer('stripes', { lnMode: 1, lnDuty: .02, scale: 1.2, opacity: .22 }, { solid: ink, name: 'Fine grid' }),
+        layer('stripes', { lnMode: 1, lnDuty: .012, scale: 6, opacity: .35 }, { solid: ink, name: 'Major grid' }),
+        layer('contour', { ctFill: 0, ctLines: h.I(12, 26), ctWidth: h.R(.6, 1.1), ctOct: h.R(2, 3), ctWarp: h.R(.2, .6), scale: h.R(1, 1.8), opacity: .9 }, { solid: ink, name: 'Survey lines' }),
+        layer('shapes', { sShape: 6, sSize: .12, sSizeVar: 0, sLayers: 1, sFill: .25, sJitter: 0, scale: .75, opacity: .7 }, { solid: ink, name: 'Registration marks' })
+      ], fx: { vig: .35, grain: .12, fade: .1 } };
+    } },
+    terrazzo: { name: 'Terrazzo', make(h) {
+      const pal = h.pick([PAL('Retro Print'), PAL('Terracotta'), PAL('Risograph'), PAL('Desert Dusk'), h.pal('vivid')]), bg = h.pick(['#f2ece1', '#ebe5da', '#e9ecea', '#2a2a2e']);
+      const chips = (sc, e) => layer('cells', { cMode: 0, scale: sc, cJitter: 1, cEdge: e, cCut: 1, cCoh: 0, cBevel: .03, relief: .2, lit: .5, warp: .15, warpScale: 6 }, { mat: 'Polished stone', name: 'Chips' });
+      return { palettes: [pal], bg, layers: [chips(h.R(2, 3), h.R(.16, .24)), chips(h.R(.7, 1.2), h.R(.2, .28))], fx: { grain: .09, vig: .1 } };
+    } },
+    risoBands: { name: 'Riso Bands', make(h) {
+      const pal = h.pick([PAL('Risograph'), PAL('Retro Print'), PAL('Citrus Pop'), PAL('Peach Sorbet'), h.pal('vivid')]);
+      return { palettes: [pal], layers: [layer('gradient', { gType: h.pick([0, 0, 1, 4]), gSteps: h.I(5, 9), gNoise: h.R(.5, 1), gNoiseScale: h.R(.5, 1.3), rot: h.R(-180, 180), scale: h.R(.8, 1.3) }, { name: 'Bands' }),
+        layer('stripes', { lnMode: 2, lnDuty: .45, scale: h.R(4, 7), opacity: .12, lnVar: 0 }, { blend: 1, solid: '#000000', name: 'Screen dots' })], fx: { grain: h.R(.22, .32), grainSize: 1.5, fade: .12, vig: .1 } };
+    } },
+    caustics: { name: 'Caustics', make(h) {
+      const pal = h.pick([PAL('Lagoon'), PAL('Ocean Depth'), PAL('Arctic'), PAL('Aurora Borealis')]);
+      const net = (sc, o) => layer('cells', { cMode: 2, cBevel: h.R(.05, .09), cJitter: 1, scale: sc, warp: h.R(.4, .7), warpScale: h.R(1.5, 3), vBias: -1.2, opacity: o, palOff: .2, palMode: 0, drift: .3 }, { blend: 8, name: 'Light net' });
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('gradient', { gType: 0, rot: h.R(-30, 30), palScale: .6, palMode: 0 }, { name: 'Water' }), net(h.R(.5, .8), .6), net(h.R(.9, 1.3), .3)], fx: { bloom: h.R(.2, .4), bloomThr: .7, vig: .4, grain: .06 } };
+    } },
+    kintsugi: { name: 'Kintsugi', make(h) {
+      const stone = h.pick([PAL('Carbon'), PAL('Graphite'), PAL('Indigo Dye'), PAL('Emerald City')]);
+      return { palettes: [stone], bg: '#060607', layers: [
+        layer('noise', { nWarp: h.R(.5, .8), nWarpIter: 2, nOct: 5, nContrast: 1.6, scale: h.R(1, 1.8), palScale: .75, relief: .2 }, { mat: 'Polished stone', name: 'Stone' }),
+        layer('cells', { cMode: 2, cBevel: h.R(.06, .09), scale: h.R(.45, .8), cJitter: 1, warp: h.R(.2, .45), warpScale: h.R(2, 5), cut: 1, cutLevel: .3, cutSoft: .03, bevel: .8, bevelW: .3, relief: .8, emit: .12 }, { solid: h.pick(['#d9a520', '#e2b33a', '#c9c9cf']), mat: 'Polished chrome', name: 'Gold seams' })
+      ], light: { env: 1 }, fx: { bloom: .25, bloomThr: .7, vig: .45, grain: .06 } };
+    } },
+    deepField: { name: 'Deep Field', make(h) {
+      const pal = h.pal('deep');
+      return { palettes: [pal, h.pal('vivid')], bg: '#000002', layers: [layer('gradient', { gType: 1, scale: h.R(1.2, 2), ox: h.R(-.5, .5), oy: h.R(-.3, .3), palScale: .5, invert: 1, palMode: 0 }, { name: 'Glow' }),
+        layer('stars', { stDensity: h.R(.35, .6), stSize: .5, stVar: .95, stGlow: .5, stFlare: 0, stLayers: 4, scale: h.R(.6, 1) }, { blend: 8, solid: '#ffffff', name: 'Far stars' }),
+        layer('stars', { stDensity: h.R(.08, .16), stSize: 1.6, stVar: .6, stGlow: 1.4, stFlare: h.R(.4, .9), stLayers: 2, scale: h.R(1.4, 2.2) }, { blend: 8, palette: 1, name: 'Near stars' })], fx: { bloom: h.R(.5, .9), bloomThr: .55, vig: .4, grain: .08 } };
+    } },
+    plasma: { name: 'Plasma Globe', make(h) {
+      const pal = h.pal('vivid');
+      return { palettes: [pal], bg: '#020108', layers: [
+        layer('rays', { ryMode: 1, ryCount: h.I(26, 70), ryTwist: h.R(-1.6, 1.6), ryVar: 1, rySoft: h.R(.3, .7), ryFall: h.R(.8, 1.6), ryCut: 1, warp: h.R(.3, .7), warpScale: h.R(2, 5), emit: 1.2, palOff: .3, drift: .4 }, { blend: 8, name: 'Filaments' }),
+        layer('rays', { ryMode: 1, ryCount: h.I(9, 18), ryTwist: h.R(-.8, .8), ryVar: 1, rySoft: .2, ryFall: 2, ryCut: 1, warp: .5, warpScale: 3, emit: 1.5, opacity: .8 }, { blend: 8, name: 'Arcs' }),
+        layer('gradient', { gType: 1, scale: h.R(.25, .4), invert: 1, emit: 1.5, palMode: 0, vBias: -1.2 }, { blend: 8, name: 'Core' })
+      ], fx: { bloom: h.R(.7, 1.1), bloomThr: .45, bloomRad: .8, vig: .5, grain: .08 } };
+    } },
+    isoBlocks: { name: 'Isometric Blocks', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night', 'pastel']));
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('tiles', { tPattern: 7, scale: h.R(.7, 1.7), tGap: 0, tShade: h.R(.6, 1), tCoh: h.R(.75, .95), tCohScale: h.R(1, 3), tSeam: .3, lit: .35, relief: .5, rot: h.pick([0, 0, 30, 90]) }, { mat: 'Matte paper', name: 'Blocks', mod: h.chance(.4) ? { palOff: [0, h.R(.2, .4), 0, 0] } : {} })], fx: { vig: .3, grain: .08 } };
+    } },
+    smoke: { name: 'Smoke', make(h) {
+      const pal = h.pick([PAL('Ink'), PAL('Graphite'), PAL('Glacier'), h.pal('night')]);
+      const wisp = (o, sc, bl) => layer('noise', { nWarp: h.R(.85, 1), nWarpIter: 3, nOct: 6, nContrast: 1.9, vBias: h.R(-1.6, -1), scale: sc, opacity: o, mask: 1, maskSize: h.R(.6, .9), maskFeather: .8, maskX: h.R(-.3, .3), stretch: h.R(-.4, .4), rot: h.R(-180, 180), drift: .2 }, { blend: bl, name: 'Wisps' });
+      return { palettes: [pal], bg: '#030304', layers: [wisp(1, h.R(1, 1.6), 2), wisp(.55, h.R(.6, .9), 2)], fx: { grain: .1, vig: .5, contrast: 1.1 } };
+    } },
+    molten: { name: 'Molten', make(h) {
+      const pal = h.pick([PAL('Ember'), PAL('Blood Moon'), PAL('Infrared'), PAL('Gold Leaf')]);
+      return { palettes: [pal], bg: '#040101', layers: [
+        layer('cells', { cMode: 2, cBevel: h.R(.1, .2), scale: h.R(.6, 1.3), cJitter: 1, warp: h.R(.2, .4), warpScale: 4, emit: h.R(1.2, 1.9), vBias: -.6, palScale: 1 }, { name: 'Cracks' }),
+        layer('noise', { nOct: 5, nContrast: 2, scale: 2.5, opacity: .55, relief: .6 }, { blend: 1, solid: '#bdb6b0', mat: 'Clay', name: 'Crust' })
+      ], fx: { bloom: h.R(.6, 1), bloomThr: .5, vig: .45, grain: .08, tonemap: 1 } };
+    } },
+    velvetWaves: { name: 'Velvet Waves', make(h) {
+      const pal = h.pal(h.pick(['deep', 'night']));
+      return { palettes: [pal], layers: [layer('waves', { wMode: 1, wCount: h.I(2, 4), wFreq: h.R(1.5, 3.5), wDetune: .5, wSharp: h.R(-.5, .3), warp: h.R(.2, .5), warpScale: h.R(.6, 1.5), relief: h.R(.6, 1), palScale: h.R(.8, 1.3) }, { mat: h.pick(['Velvet', 'Rubber', 'Satin']), name: 'Folds' })], fx: { vig: .4, grain: .07 } };
+    } },
+    pixelMosaic: { name: 'Pixel Mosaic', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night']));
+      return { palettes: [pal], view: { mosaic: h.I(24, 64) }, layers: [layer('noise', { nOct: 3, nWarp: .5, nContrast: 2, scale: h.R(.8, 1.6), palScale: h.R(1, 1.8) }, { name: 'Field' })], fx: { grain: .1, vig: .25 } };
+    } },
+    crystalShards: { name: 'Crystal Shards', make(h) {
+      const pal = h.pal('vivid');
+      return { palettes: [pal], layers: [layer('gradient', { gType: 5, gPoints: 6, gNoise: .3 }, { name: 'Backdrop' }),
+        layer('stripes', { lnMode: 0, lnDuty: .3, scale: h.R(.8, 1.6), rot: h.R(-60, 60), opacity: .3, lnVar: 0 }, { blend: 4, solid: '#ffffff', name: 'Light bars' }),
+        layer('lowpoly', { scale: h.R(.5, 1.1), lpJitter: .9, lpRand: .3, relief: 1, refract: h.R(.05, .1), sat: .6, bri: 1.2 }, { mat: 'Clear glass', name: 'Shards' })], fx: { bloom: .2, ca: h.R(.1, .25), vig: .25, grain: .05 } };
+    } },
+    /* ---- node-graph styles ---- */
+    agate: { name: 'Agate Slice', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night']));
+      return { palettes: [pal], layers: [layer('graph', { palScale: h.R(1.4, 2.6), palMode: 2, relief: .3, scale: h.R(.8, 1.3), ox: h.R(-.3, .3) }, { graph: Graph.jitter(Graph.template('Agate rings'), h, .6, .7), mat: h.pick(['Polished stone', 'Ceramic glaze']), name: 'Agate' })], fx: { vig: .35, grain: .05, bloom: .1 } };
+    } },
+    halftoneDrift: { name: 'Halftone Drift', make(h) {
+      const pal = h.pick([PAL('Risograph'), PAL('Retro Print'), h.pal('vivid')]), g = Graph.jitter(Graph.template('Halftone drift'), h, .5, .6);
+      return { palettes: [pal], bg: palHex(pal, 1), layers: [layer('gradient', { gType: 0, rot: h.R(-180, 180), palOff: .45, palScale: .55, palMode: 0 }, { name: 'Paper' }), layer('graph', { palScale: .6, palMode: 0, shOp: .2, shDist: .006, shBlur: .01, rot: h.pick([0, 15, 30, 45]) }, { graph: g, name: 'Dots' })], fx: { grain: .2, fade: .1, vig: .1 } };
+    } },
+    wovenMoire: { name: 'Woven Moiré', make(h) {
+      const pal = h.pal(h.pick(['night', 'vivid']));
+      return { palettes: [pal], layers: [layer('graph', { relief: h.R(.4, .8), palScale: h.R(.8, 1.4), rot: h.R(-180, 180) }, { graph: Graph.jitter(Graph.template('Woven moiré'), h, .5, .6), mat: h.pick(['Satin', 'Pearl', 'Glossy plastic']), name: 'Weave' })], fx: { vig: .35, grain: .06 } };
+    } },
+    cellRelief: { name: 'Cell Relief', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'pastel', 'night']));
+      return { palettes: [pal], layers: [layer('graph', { relief: h.R(.6, 1), scale: h.R(.8, 1.4) }, { graph: Graph.jitter(Graph.template('Cell emboss'), h, .5, .6), mat: h.pick(['Ceramic glaze', 'Glossy plastic', 'Clay']), name: 'Cells' })], fx: { vig: .3, grain: .06 } };
+    } },
+    crystalMandala: { name: 'Crystal Mandala', make(h) {
+      const pal = h.pal('vivid');
+      return { palettes: [pal], layers: [layer('graph', { relief: h.R(.5, .9), palScale: h.R(1.2, 2.2), scale: h.R(.8, 1.3) }, { graph: Graph.jitter(Graph.template('Kaleido crystal'), h, .6, .7), mat: h.pick(['Pearl', 'Hammered foil', 'Soap film', 'Pearlescent paint']), name: 'Mandala' })], light: { env: h.pick([0, 1, 5]) }, fx: { bloom: .25, vig: .5, grain: .05 } };
+    } },
+    ridgeLines: { name: 'Ridge Lines', make(h) {
+      const pal = h.pal(h.pick(['night', 'vivid', 'pastel']));
+      return { palettes: [pal], layers: [layer('graph', { relief: h.R(.5, .9), scale: h.R(.9, 1.6), rot: h.R(-180, 180) }, { graph: Graph.jitter(Graph.template('Topo ridges'), h, .5, .6), mat: h.pick(['Matte paper', 'Satin', 'Rubber']), name: 'Ridges' })], fx: { vig: .25, grain: .1 } };
+    } }
+  };
+
+  function fromRecipe(id, rng, base) {
+    const h = H(rng), out = RECIPES[id].make(h), d = blank();
+    if (base) { d.canvas = clone(base.canvas); d.monitors = clone(base.monitors); d.out = clone(base.out); d.canvas.time = 0; }
+    d.name = RECIPES[id].name; d.style = id; d.seed = h.seed();
+    d.palettes = out.palettes; d.layers = out.layers; if (out.bg) d.canvas.bg = out.bg; else d.canvas.bg = palHex(out.palettes[0], 0);
+    Object.assign(d.fx, out.fx || {}); Object.assign(d.light, out.light || {}); Object.assign(d.view, out.view || {});
+    d.light.az = h.R(60, 150); d.light.el = h.R(38, 62);
+    (out.mods || []).forEach((m, i) => Object.assign(d.mods[i], m));
+    d.mods.forEach(m => { m.phase = h.R(0, 20); });
+    if (!out.keepSeeds) d.layers.forEach(L => { L.seed = h.seed(); });
+    return d;
+  }
+  function surprise(doc, rng, style) {
+    const ids = Object.keys(RECIPES); let id = style || ids[Math.floor(rng() * ids.length)];
+    if (!style && doc.style == id) id = ids[(ids.indexOf(id) + 1 + Math.floor(rng() * (ids.length - 1))) % ids.length];
+    let d;
+    if (doc.locks['S:layers']) { d = clone(doc); const h = H(rng); d.seed = h.seed(); d.layers.forEach(L => randomizeLayer(d, L, rng)); const f = fromRecipe(id, rng, doc); d.palettes = f.palettes; d.fx = f.fx; d.light = f.light; d.canvas.bg = f.canvas.bg; }
+    else d = fromRecipe(id, rng, doc);
+    return enforceLocks(d, doc);
+  }
+  function randomValue(d, h) {
+    const [a, b] = d.r || [d.min, d.max];
+    if (d.k == 's') return Math.floor(h.R(0, d.opts.length));
+    if (d.k == 'i') return Math.round(h.R(a, b));
+    if (d.log) return Math.exp(h.R(Math.log(Math.max(a, 1e-4)), Math.log(b)));
+    return h.R(a, b);
+  }
+  function randomizeLayer(doc, L, rng, groups = ['gen']) {
+    const h = H(rng), T = TYPES[L.type];
+    T.all.forEach(d => {
+      if (!groups.includes(d.g) || d.norand || d.k == 'b' || d.k == 'c' || Lock.layerParam(doc, L, d)) return;
+      if (d.g != 'gen' && !d.r) return;
+      if (d.k == 's' && d.g != 'gen') return;
+      L.p[d.id] = randomValue(d, h);
+    });
+    if (groups.includes('gen') && !doc.locks['L:' + L.id] && !doc.locks['Q:' + L.id + ':gen']) { L.seed = h.seed(); if (L.graph) Graph.jitter(L.graph, h, 1, .8); }
+    return L;
+  }
+  function randomizeList(doc, obj, list, sect, rng) { const h = H(rng); list.forEach(d => { if (d.norand || !d.r || Lock.sect(doc, sect, d.id)) return; obj[d.id] = randomValue(d, h); }); }
+
+  /* ---------- genetics ---------- */
+  function mutValue(d, v, h, s) {
+    if (d.k == 'f') { if (d.log) return clamp(v * Math.exp(h.gauss() * s * .55), d.min, d.max); return clamp(v + h.gauss() * s * (d.max - d.min) * .16, d.min, d.max); }
+    if (d.k == 'i') { const step = h.gauss() * s * Math.max((d.max - d.min) * .15, 1); return clamp(Math.round(v + (Math.abs(step) < .5 ? Math.sign(step) * (h.chance(s) ? 1 : 0) : step)), d.min, d.max); }
+    return v;
+  }
+  /* scope: {gen,color,mat,xf,light,fx,palette,mod} */
+  function mutate(base, o, rng) {
+    const h = H(rng), d = clone(base), s = o.strength, rate = o.rate, sc = o.scope;
+    d.layers.forEach(L => {
+      if (base.locks['L:' + L.id]) return; const T = TYPES[L.type];
+      T.all.forEach(def => {
+        const g = def.g == 'mask' || def.g == 'shadow' ? 'xf' : def.g; if (!sc[g] || Lock.layerParam(base, L, def) || !h.chance(rate)) return;
+        if (def.show && !def.show(L.p)) return;
+        if (def.k == 's') { if (def.g == 'gen' && h.chance(s * .25)) L.p[def.id] = Math.floor(h.R(0, def.opts.length)); return; }
+        if (def.k == 'b' || def.k == 'c') return;
+        if (['opacity', 'lit', 'drift', 'trans', 'metal'].includes(def.id) && !h.chance(.3)) return;
+        L.p[def.id] = mutValue(def, L.p[def.id], h, s);
+      });
+      if (sc.gen && h.chance(rate * s * .5)) L.seed = h.seed();
+      if (sc.gen && L.graph && !base.locks['Q:' + L.id + ':gen']) Graph.jitter(L.graph, h, s, rate);
+      if (sc.mod) for (const id in L.mod) L.mod[id] = L.mod[id].map(a => a ? clamp(a + h.gauss() * s * .2, -1, 1) : 0);
+    });
+    if (sc.light) LIGHT.forEach(def => { if (def.k == 'f' && !Lock.sect(base, 'light', def.id) && h.chance(rate)) d.light[def.id] = mutValue(def, d.light[def.id], h, s); });
+    if (sc.fx) FX.forEach(def => { if (def.k == 'f' && def.r && !Lock.sect(base, 'fx', def.id) && h.chance(rate * .6)) d.fx[def.id] = clamp(d.fx[def.id] + h.gauss() * s * (def.r[1] - def.r[0]) * .35, def.min, def.max); });
+    if (sc.mod) d.mods.forEach((m, k) => MODDEF.forEach(def => { if (def.k == 'f' && !def.norand && !Lock.mod(base, k, def.id) && h.chance(rate)) m[def.id] = mutValue(def, m[def.id], h, s); }));
+    if (sc.palette && !base.locks['S:palettes']) d.palettes.forEach(pal => {
+      const dh = h.gauss() * s * 38, dc = 1 + h.gauss() * s * .25, dl = h.gauss() * s * .05;
+      pal.stops.forEach(st => { const [L, C, hh] = Color.rgb2oklch(Color.hex2rgb(st.c)); st.c = Color.oklchHex(clamp(L + dl + h.gauss() * s * .03, 0, 1), Math.max(C * dc, 0), (hh + dh + h.gauss() * s * 8 + 360) % 360); });
+      delete pal.gen;
+    });
+    if (sc.palette && !base.locks['S:palettes']) { const [L, C, hh] = Color.rgb2oklch(Color.hex2rgb(d.canvas.bg)); d.canvas.bg = Color.oklchHex(L, C, (hh + h.gauss() * s * 20 + 360) % 360); }
+    return enforceLocks(d, base);
+  }
+  function breed(a, b, base, rng) {
+    const h = H(rng), d = clone(a);
+    d.layers.forEach((L, i) => {
+      const M = b.layers.find(x => x.id == L.id) || b.layers[i]; if (!M) return;
+      if (M.type != L.type) { if (h.chance(.5)) d.layers[i] = { ...clone(M), id: L.id }; return; }
+      TYPES[L.type].all.forEach(def => { const r = h.rng(); if (r < .4) L.p[def.id] = M.p[def.id]; else if (r < .6 && def.k == 'f') L.p[def.id] = (L.p[def.id] + M.p[def.id]) / 2; });
+      if (L.graph && M.graph && h.chance(.5)) L.graph = clone(M.graph);
+      if (h.chance(.5)) { L.seed = M.seed; } if (h.chance(.5)) { L.blend = M.blend; } if (h.chance(.5)) { L.mod = clone(M.mod); }
+      if (h.chance(.5)) { L.palette = M.palette; L.colorMode = M.colorMode; L.solid = M.solid; }
+    });
+    if (h.chance(.5)) { d.palettes = clone(b.palettes); d.canvas.bg = b.canvas.bg; }
+    else if (h.chance(.5)) d.palettes.forEach((p, i) => { const q = b.palettes[i]; if (q && q.stops.length == p.stops.length) p.stops.forEach((s, j) => s.c = Color.rgb2hex(Color.mixHex(s.c, q.stops[j].c, .5, 'oklab'))); });
+    ['fx', 'light'].forEach(s => { for (const id in d[s]) if (h.chance(.5)) d[s][id] = b[s][id]; });
+    d.mods.forEach((m, k) => { if (h.chance(.5)) d.mods[k] = clone(b.mods[k]); });
+    return enforceLocks(d, base);
+  }
+  const rngFor = seed => mulberry((seed * 2654435761) >>> 0);
+  return { clone, defaults, blank, normalize, layer, applyMaterial, RECIPES, fromRecipe, surprise, randomizeLayer, randomizeList, randPalette, mutate, breed, enforceLocks, Lock, H, rngFor, palHex, uid };
+})();

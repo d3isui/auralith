@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><body style="margin:0;background:#222;color:#ccc;font:11px monospace">
+<div id="g" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px"></div><pre id="log"></pre>
+<script src="../src/glsl.js"></script><script src="../src/schema.js"></script><script src="../src/graph.js"></script><script src="../src/color.js"></script><script src="../src/engine.js"></script><script src="../src/model.js"></script>
+<script>
+const W=320,Hh=180;const E=new Engine(document.createElement('canvas'));const g=document.getElementById('g'),log=document.getElementById('log');window.done=false;
+(async()=>{
+ const show=(name,doc)=>{const d=document.createElement('div');g.appendChild(d);try{const px=E.thumb(doc,W,Hh);const c=document.createElement('canvas');c.width=W;c.height=Hh;c.style.width='100%';c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer),W,Hh),0,0);d.appendChild(c);const L=doc.layers.find(l=>l.graph);const cc=L&&Graph.compile(L.graph);d.appendChild(document.createTextNode(name+(cc&&cc.err?' ERR '+cc.err:'')));if(cc&&cc.err)log.textContent+=name+': '+cc.err+'\n';}catch(e){d.textContent=name+' ERR '+e.message;log.textContent+=name+': '+e.message+'\n';}};
+ const base=(graph,mat)=>{const d=Model.blank();d.palettes=[Color.fromHexList(...PALETTES[2])];d.layers=[Model.layer('gradient',{gType:0,palScale:.4}),Model.layer('graph',{relief:.5},{graph,mat:mat||'Satin'})];return d;};
+ for(const t of Object.keys(Graph.TEMPLATES)){show('T:'+t,base(Graph.template(t)));await new Promise(r=>setTimeout(r,0));}
+ // every node type on its own, every select option
+ for(const t of Object.keys(Graph.N)){ if(t=='out')continue; const d=Graph.N[t]; const sels=d.params.filter(p=>p.k=='s'||p.k=='b'); const combos=sels.length?Math.max(...sels.map(p=>p.k=='b'?2:p.opts.length)):1;
+  for(let k=0;k<combos;k++){ const p={}; sels.forEach(s=>p[s.id]=Math.min(k,s.k=='b'?1:s.opts.length-1)); const nodes=[['x',t,p],['n','noise',{}],['o','out']]; const links=['x.0>o.0']; d.ins.forEach((q,i)=>{links.push('n.0>x.'+i)});
+   const gr=Graph.make(nodes,links); if(k==0&&d.outs.length>1){ for(let o=1;o<d.outs.length;o++){const g2=Graph.make(nodes,links.map(l=>l=='x.0>o.0'?'x.'+o+'>o.0':l)); const c=Graph.compile(g2); const doc=base(g2); E.thumb(doc,32,18); if(c.err)log.textContent+=t+' out'+o+': '+c.err+'\n'; } }
+   if(k<2) show(t+'#'+k,base(gr)); else { const doc=base(gr); E.thumb(doc,32,18); const c=Graph.compile(gr); if(c.err)log.textContent+=t+'#'+k+': '+c.err+'\n'; }
+   await new Promise(r=>setTimeout(r,0)); } }
+ // unconnected-inputs variants
+ for(const t of Object.keys(Graph.N)){ if(t=='out')continue; const gr=Graph.make([['x',t,{}],['o','out']],['x.0>o.0']); E.thumb(base(gr),32,18); const c=Graph.compile(gr); if(c.err)log.textContent+=t+' bare: '+c.err+'\n'; }
+ log.textContent+='glerr '+E.gl.getError()+' programs '+Object.keys(E.progs).length+'\n';
+ window.done=true;
+})();
+</script></body></html>

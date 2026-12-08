@@ -1,0 +1,2 @@
+module.exports = async (p) => { await p.waitForTimeout(2500); console.log('idle smoothing:', await p.evaluate(() => ({ ss: App._ss, aa: App.prefs.aa, status: document.querySelector('#status').children[3].textContent, exportDefault: Model.blank().out.ss })));
+  await p.evaluate(() => { App.playing || App.togglePlay(); }); await p.waitForTimeout(1500); console.log('while playing ss:', await p.evaluate(() => App._ss)); await p.evaluate(() => App.togglePlay()); await p.waitForTimeout(2500); console.log('after stop ss:', await p.evaluate(() => App._ss)); };

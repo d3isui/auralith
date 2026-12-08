@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><body style="margin:0;background:#222;color:#ccc;font:11px monospace">
+<div id="g" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px"></div><pre id="log"></pre>
+<script src="../src/glsl.js"></script><script src="../src/schema.js"></script><script src="../src/graph.js"></script><script src="../src/color.js"></script><script src="../src/engine.js"></script><script src="../src/model.js"></script>
+<script>
+const q=new URLSearchParams(location.search);const W=+q.get('w')||480,Hh=+q.get('h')||270,seed=+q.get('seed')||1;
+const only=q.get('only');const gl=document.createElement('canvas');const E=new Engine(gl);window.E=E;
+const g=document.getElementById('g'),log=document.getElementById('log');
+window.done=false;
+(async()=>{
+ const ids=only?only.split(','):Object.keys(Model.RECIPES);
+ for(const id of ids){
+  const d=document.createElement('div');g.appendChild(d);
+  try{
+   const doc=Model.fromRecipe(id,Model.rngFor(seed+ids.indexOf(id)*13));
+   const t0=performance.now();const px=E.thumb(doc,W,Hh);const dt=performance.now()-t0;
+   const c=document.createElement('canvas');c.width=W;c.height=Hh;c.style.width='100%';c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer),W,Hh),0,0);
+   d.appendChild(c);d.appendChild(document.createTextNode(id+' '+dt.toFixed(0)+'ms'));
+  }catch(e){d.textContent=id+' ERR '+e.message;log.textContent+=id+': '+e.message+'\n';}
+  await new Promise(r=>setTimeout(r,0));
+ }
+ window.done=true;
+})();
+</script></body></html>

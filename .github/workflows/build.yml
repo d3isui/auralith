@@ -1,0 +1,35 @@
+name: Build desktop apps
+on: { workflow_dispatch: {}, push: { tags: ['v*'] } }
+permissions: { contents: write }
+jobs:
+  build:
+    strategy: { matrix: { os: [ubuntu-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node build.js
+      - run: node -e "require('fs').cpSync('dist/index.html','desktop/app/index.html');require('fs').cpSync('src/wallcmd.js','desktop/wallcmd.js')"
+      - run: npm ci || npm install
+        working-directory: desktop
+      - run: npm run dist:linux
+        if: runner.os == 'Linux'
+        working-directory: desktop
+      - run: npm run dist:win
+        if: runner.os == 'Windows'
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auralith-${{ runner.os }}
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.AppImage
+            desktop/release/*.deb
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            desktop/release/*.exe
+            desktop/release/*.AppImage
+            desktop/release/*.deb

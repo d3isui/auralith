@@ -1,0 +1,100 @@
+# Auralith
+
+A procedural studio for abstract wallpapers, for Windows and Linux.
+
+Every image is computed on the GPU from layered generators, simulated materials,
+spatial modulators and a finishing stack. Nothing is sampled from photographs, so
+any piece can be rendered at any resolution.
+
+## Download
+
+Grab the latest build from the [Releases page](https://github.com/d3isui/auralith/releases/latest).
+
+| Platform | File |
+| --- | --- |
+| Windows 10/11 (x64) | `Auralith-1.1.2-portable.exe`: no install needed |
+| Linux (x64) | `Auralith-1.1.2.AppImage`, or `auralith_1.1.2_amd64.deb` for Debian/Ubuntu |
+| Any browser | `auralith-web.html`: the whole studio in one file, no wallpaper setting |
+
+The Windows build is not code-signed yet, so SmartScreen will warn on first launch
+(More info → Run anyway).
+
+## Run it
+
+**Windows** – run `Auralith-1.1.2-portable.exe`. No installation.
+
+**Linux** – `chmod +x Auralith-1.1.2.AppImage && ./Auralith-1.1.2.AppImage`,
+or install `auralith_1.1.2_amd64.deb`.
+
+**From source**
+
+```
+cd desktop
+npm install
+npm start            # run
+npm run dist:linux   # AppImage + .deb
+npm run dist:win     # NSIS installer + portable .exe (build on Windows, or on Linux with Wine)
+```
+
+The whole studio is one self-contained file, `dist/index.html`. It also runs in any
+current browser; the desktop shell adds a save dialog, display detection and
+"Set as wallpaper".
+
+## What is in it
+
+| Area | Detail |
+| --- | --- |
+| Node editor | A Node Graph layer is a generator you wire yourself: 21 node types (noise, Voronoi, gradient, wave, shape, pattern, coordinates, modulator, math, mix, levels, shaper, transform, warp, polar, kaleidoscope, tile, twirl, pixelate, emboss). The graph compiles to one shader function, so it gets the same palette, material, lighting, blending, modulation and export as any other layer. Per-node preview, 9 templates |
+| Generators (16) | Gradient and mesh gradient, fractal noise with domain warp, flow field, Voronoi cells, wave interference, ribbons / dunes / silk, low-poly mesh, geometric tiles, scatter shapes, fractals, topographic contours, rays, metaballs, particles, lines and grids, line waves |
+| Layers | Unlimited stack, 18 blend modes, per-layer palette or solid colour, transform, symmetry and kaleidoscope, twist, warp, threshold cut-outs with bevel, shape masks, drop shadows |
+| Materials (24 presets) | Height-derived lighting with roughness, metalness, clearcoat, iridescence, subsurface, sheen, emission, environment reflection, refractive glass with frost, 7 surface micro-textures, cavity shading |
+| Colour | Up to 8 palettes, gradient editor with OKLCH controls, 5 interpolation spaces, harmony generator (8 rules) with hue wheel, 48 library palettes, palette extraction from a photo |
+| Modulation | 4 spatial fields (noise, ridged, ramp, radial, angular, sine, cells, rings); any continuous layer value can be driven by any mix of them, up to 8 routes per layer |
+| Light | Key and fill lights on a direction pad, ambient, 6 procedural reflection maps |
+| Finishing | Tone mapping, grade, split tone, gradient map, HDR bloom, diffusion, chromatic aberration, sharpen, vignette, grain, halftone, posterize, scanlines, matte border, debanding dither |
+| Random | Surprise Me with 50 style recipes, six of them built on node graphs; dice on every section |
+| Locks | Per value, per section, per layer, whole layer stack, palettes, light, effects, framing, modulators. Locks hold through Surprise Me, randomise and evolution |
+| Evolution lab | 8 offspring per generation at graded mutation strength, pick one to continue or two to cross, scope chips, generation history |
+| Canvas | 129 resolution presets plus any size to 32,768 px per side; multi-monitor layouts spanning one artwork or composing each monitor independently; bezel gaps; templates; display detection |
+| Export | Tiled full-resolution rendering, streaming PNG encoder, JPEG, WebP, 1–3× supersampling, per-monitor files, batch sizes, project embedded in the PNG |
+| Video | Looping WebM clips of the timeline (VP9/VP8 through WebCodecs, own WebM writer), with an eased back-and-forth mode that loops seamlessly |
+| Projects | `.auralith.json`, undo/redo, autosave, user style library, snapshots with hold-to-compare |
+| Interface | Six themes, command palette (Ctrl+K) over every action, style, material, palette and size |
+
+## Layout of the source
+
+```
+src/glsl.js       shader library, 16 generators, layer + material shader, post stack
+src/engine.js     WebGL2 compositor, bloom chain, tile renderer
+src/schema.js     every parameter, material presets, resolutions, palettes
+src/color.js      OKLab / OKLCH, palette sampling, harmonies
+src/graph.js      node library, graph-to-GLSL compiler, templates
+src/model.js      document model, style recipes, locks, mutate / breed
+src/export.js     tiled export, PNG stream encoder, host integration
+src/wallcmd.js    wallpaper + display commands (shared with the desktop shell)
+src/ui-*.js       interface (core, panels, node editor, extras, main)
+desktop/          Electron shell (main.js, preload.js)
+build.js          bundles src/ into dist/index.html
+test/             headless render, interaction and export checks
+```
+
+## How big exports work
+
+The frame is rendered in tiles of at most 2048–4096 px. Each layer is a pure function of
+position, so tiles need no blending. Effects that read neighbouring pixels (refraction,
+chromatic aberration, sharpen) render with padding; blur-based effects (bloom, diffusion)
+are computed once from a low-resolution pass of the whole frame and sampled by every tile.
+Rows are streamed through the platform zlib into the PNG, so memory stays close to the size
+of the finished file.
+
+## Setting the wallpaper
+
+* Windows: `SystemParametersInfo` through PowerShell, style Fill, or Span for multi-monitor.
+* Linux: GNOME, Cinnamon, MATE, KDE Plasma, XFCE, LXQt, LXDE, Sway, Hyprland, Deepin, with
+  `feh` / `swaybg` as fallbacks.
+
+Wallpapers are written to `Pictures/Auralith`.
+
+## License
+
+[MIT](LICENSE) © 2026 d3isui
