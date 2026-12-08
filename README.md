@@ -21,6 +21,8 @@ The Windows build is not code-signed yet, so SmartScreen will warn on first laun
 
 ## Run it
 
+**Recommended** - bro just download the HTML file and run it in your favorite browser. The Windows and Linux builds are just wrapped in Electron/Chromium slop.
+
 **Windows** – run `Auralith-1.1.2-portable.exe`. No installation.
 
 **Linux** – `chmod +x Auralith-1.1.2.AppImage && ./Auralith-1.1.2.AppImage`,
