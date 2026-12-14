@@ -1,0 +1,1 @@
+module.exports = async (p) => { await p.evaluate(() => { try { localStorage.setItem('auralith.tip1', '1'); } catch (e) { } App.prefs.colors = { list: ['#0f3d3e', '#e2725b', '#f3d9b1'], on: 1, shades: 1 }; App.saveColors(); App.surprise('geoTiles'); }); await p.waitForTimeout(4000); await p.click('#bColors'); await p.waitForTimeout(800); };

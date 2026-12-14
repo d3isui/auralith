@@ -483,6 +483,48 @@ const Model = (() => {
     d.mods.forEach((m, k) => { if (h.chance(.5)) d.mods[k] = clone(b.mods[k]); });
     return enforceLocks(d, base);
   }
+  /* ---------- your colours: build every palette of a piece from 1-5 chosen colours ---------- */
+  const lchOf = hex => Color.rgb2oklch(Color.hex2rgb(hex));
+  /* cfg: {list:[hex], shades:bool}. i = which palette slot, so a piece's palettes differ from one another */
+  function colorPalette(cfg, h, i = 0) {
+    const cols = (cfg.list || []).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 5); if (!cols.length) return null;
+    let st = cols.map(c => ({ c, L: lchOf(c)[0] })).sort((a, b) => a.L - b.L);
+    const shades = cfg.shades || st.length == 1;
+    if (shades) {
+      const dk = lchOf(st[0].c), lt = lchOf(st[st.length - 1].c);
+      if (st.length == 1) {
+        const [L, C, H] = dk;
+        st = [{ c: Color.oklchHex(Math.min(.14, L * .45), C * .7, H), L: .1 }, { c: Color.oklchHex(L * .7 + .02, C * .95, H), L: L * .7 }, st[0], { c: Color.oklchHex(L + (1 - L) * .55, C * .55, H), L: .8 }, { c: Color.oklchHex(Math.max(.93, L), C * .25, H), L: .95 }].filter((s, k) => k == 2 || Math.abs(s.L - L) > .05);
+      } else {
+        if (dk[0] > .2 && h.chance(i == 0 ? .85 : .5)) st.unshift({ c: Color.oklchHex(Math.max(.06, dk[0] * .38), dk[1] * .75, dk[2]), L: 0 });
+        if (lt[0] < .85 && h.chance(.45)) st.push({ c: Color.oklchHex(Math.min(.96, lt[0] + (1 - lt[0]) * .6), lt[1] * .45, lt[2]), L: 1 });
+      }
+    }
+    let order = st.map(s => s.c);
+    const how = i == 0 ? h.pick(['ramp', 'ramp', 'ramp', 'reverse', 'shuffle']) : h.pick(['ramp', 'reverse', 'shuffle', 'shuffle', 'valley']);
+    if (how == 'reverse') order.reverse();
+    else if (how == 'shuffle' && order.length > 2) { for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(h.rng() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; } }
+    else if (how == 'valley' && order.length > 2) { const a = [], b = []; order.slice().reverse().forEach((c, k) => (k % 2 ? b : a).push(c)); order = a.concat(b.reverse()); }
+    if (order.length == 1) order = [order[0], order[0]];
+    return { name: 'Your colours', interp: 'oklab', ease: 'linear', stops: order.map((c, k) => ({ p: k / (order.length - 1), c })), mine: 1 };
+  }
+  /* Recolour a whole piece: palettes, chromatic solids and background; remove hue drift so the chosen colours stay true. */
+  function applyColors(d, cfg, rng) {
+    if (!cfg || !cfg.list || !cfg.list.length || d.locks['S:palettes']) return d;
+    const h = H(rng); d.palettes = d.palettes.map((_, i) => colorPalette(cfg, h, i)); if (!d.palettes.length) d.palettes = [colorPalette(cfg, h, 0)];
+    const near = (pal, hex) => { const L0 = lchOf(hex)[0]; let best = 0, bd = 9; for (let k = 0; k <= 48; k++) { const t = k / 48, dd = Math.abs(Color.rgb2oklab(Color.sample(pal, t))[0] - L0); if (dd < bd) { bd = dd; best = t; } } return palHex(pal, best); };
+    const bg = lchOf(d.canvas.bg); if (bg[1] > .025) d.canvas.bg = near(d.palettes[0], d.canvas.bg);
+    d.layers.forEach(L => {
+      if (d.locks['L:' + L.id]) return;
+      if (L.colorMode && lchOf(L.solid)[1] > .035) L.solid = near(d.palettes[L.palette] || d.palettes[0], L.solid);
+      L.p.hue = 0; if (!cfg.shades && !(L.p.trans > 0)) { L.p.sat = 1; L.p.bri = Math.min(L.p.bri, 1); }
+      if (L.p.irid > 0) L.p.irid = Math.min(L.p.irid, cfg.shades ? .3 : .12);
+    });
+    if (!Lock.sect(d, 'fx', 'hue')) d.fx.hue = 0; if (!Lock.sect(d, 'fx', 'temp')) d.fx.temp = 0; if (!Lock.sect(d, 'fx', 'tint')) d.fx.tint = 0;
+    if (!cfg.shades) { d.fx.splitSh = 0; d.fx.splitHi = 0; d.fx.bloomTint = 0; }
+    if (d.light.env == 4) d.light.env = 5;
+    return d;
+  }
   const rngFor = seed => mulberry((seed * 2654435761) >>> 0);
-  return { clone, defaults, blank, normalize, layer, applyMaterial, RECIPES, fromRecipe, surprise, randomizeLayer, randomizeList, randPalette, mutate, breed, enforceLocks, Lock, H, rngFor, palHex, uid };
+  return { colorPalette, applyColors, clone, defaults, blank, normalize, layer, applyMaterial, RECIPES, fromRecipe, surprise, randomizeLayer, randomizeList, randPalette, mutate, breed, enforceLocks, Lock, H, rngFor, palHex, uid };
 })();

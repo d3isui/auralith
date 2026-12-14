@@ -61,7 +61,8 @@ App.commands = function () {
   add('Export…', 'Ctrl E', () => this.exportDialog()); add('Take snapshot', 'S', () => this.takeShot()); add('Save project', 'Ctrl S', () => this.saveProject()); add('Open project…', 'Ctrl O', () => $('#fileIn').click());
   add('Undo', 'Ctrl Z', () => this.undo()); add('Redo', 'Ctrl Shift Z', () => this.redo()); add('Fit canvas to view', 'F', () => this.fit()); add('Zoom to actual pixels', '1', () => this.actual());
   add('Play or pause the timeline', 'P', () => this.togglePlay()); add('Reseed everything', '', () => { d.seed = Math.floor(Math.random() * 99999); this.commit(); this.touch(); });
-  add('Palette from an image…', '', () => this.paletteFromImage()); add('Interface settings', '', () => this.settings()); add('Keyboard shortcuts', '?', () => this.keysHelp());
+  add('Palette from an image…', '', () => this.paletteFromImage());
+  add('Your colours: choose…', 'colour', () => this.openColors()); if (this.colorsCfg().list.length) { add(this.colorsOn() ? 'Your colours: unlock' : 'Your colours: lock in for new pieces', 'colour', () => { const c = this.colorsCfg(); c.on = c.on ? 0 : 1; this.saveColors(); this.rebuild(['palette']); }); add('Your colours: recolour this piece', 'colour', () => this.recolorNow()); } add('Interface settings', '', () => this.settings()); add('Keyboard shortcuts', '?', () => this.keysHelp());
   if (Host.canWallpaper) add('Set as wallpaper', '', () => this.setWallpaper());
   Object.keys(Model.RECIPES).forEach(id => add('New piece: ' + Model.RECIPES[id].name, 'style', () => this.surprise(id)));
   Object.keys(TYPES).forEach(t => add('Add layer: ' + TYPES[t].name, 'layer', () => this.addLayer(t)));

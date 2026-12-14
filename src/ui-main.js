@@ -17,7 +17,7 @@ App.showTabs = function () {
     const need = this.doc && this.doc.layers.some(L => L.visible && !this.E.hasProg(L));
     if (need && this.dirty && !this._cmp) { this._cmp = true; this._raf = null; this.showBusy('Compiling shaders…'); this._raf = requestAnimationFrame(() => requestAnimationFrame(t2 => this.frame(t2))); return; }
     this._cmp = false; base.call(this, t); }; }
-App.surprise = function (style) { const d = Model.surprise(this.doc, rngNow(), style); this.sel = null; this.setDoc(d); status(d.name); };
+App.surprise = function (style) { const d = Model.surprise(this.doc, rngNow(), style); if (this.colorsOn()) Model.applyColors(d, this.prefs.colors, rngNow()); this.sel = null; this.setDoc(d); status(d.name); };
 App.togglePlay = function () { this.playing = !this.playing; this._lt = 0; if (!this.playing) this.commit(); this.rebuild(['canvas']); const b = $('#bPlay'); if (b) b.innerHTML = icon(this.playing ? 'pause' : 'play'); this.touch(); };
 const THEMES = [['graphite', 'Graphite'], ['obsidian', 'Obsidian'], ['midnight', 'Midnight'], ['dusk', 'Dusk'], ['paper', 'Paper'], ['porcelain', 'Porcelain']], THEME_ACC = { paper: '#c9741f', porcelain: '#2f6fd6', dusk: '#eaa0c4' };
 App.applyTheme = function () { const r = document.documentElement, P = this.prefs, acc = P.acc == '#f2a65a' && THEME_ACC[P.ui] ? THEME_ACC[P.ui] : P.acc; r.setAttribute('data-ui', P.ui); r.style.setProperty('--acc', acc); r.style.setProperty('--acc-a', acc + '2b'); this.touch(); };
@@ -126,7 +126,7 @@ App.lab = {
       el('div', { class: 'chips' }, scopes.map(([k, t]) => el('button', { class: 'chip' + (o.scope[k] ? ' on' : ''), 'aria-pressed': !!o.scope[k], text: t, onclick: e => { o.scope[k] = o.scope[k] ? 0 : 1; e.currentTarget.classList.toggle('on'); e.currentTarget.setAttribute('aria-pressed', !!o.scope[k]); save(); } }))),
       el('div', { class: 'btnrow', style: 'margin-top:10px;flex-direction:column' }, this.bNext, this.bUse, this.bBack))));
   },
-  spawn() { const o = this.o; this.vars = Array.from({ length: 8 }, (_, i) => Model.mutate(this.parent, { strength: o.strength * (.5 + i / 7), rate: o.rate, scope: o.scope }, rngNow())); this.sel = []; this.paint(); },
+  spawn() { const o = this.o; this.vars = Array.from({ length: 8 }, (_, i) => { const v = Model.mutate(this.parent, { strength: o.strength * (.5 + i / 7), rate: o.rate, scope: o.scope }, rngNow()); if (App.colorsOn() && o.scope.palette) Model.applyColors(v, App.prefs.colors, rngNow()); return v; }); this.sel = []; this.paint(); },
   paint() {
     const { W, H } = App.size(this.parent), tw = W >= H ? 320 : Math.max(96, Math.round(320 * W / H)), th = Math.max(64, Math.round(tw * H / W));
     this.grid.innerHTML = ''; App.thumbQueue.length = 0;
@@ -189,6 +189,7 @@ App.start = function (hot) {
   $('#bSurprise').onclick = () => this.surprise();
   $('#bStyle').onclick = e => popover(e.currentTarget, p => Object.keys(Model.RECIPES).forEach(id => p.append(el('button', { class: 'it row1', role: 'menuitem', onclick: () => { closePop(); this.surprise(id); } }, el('b', { text: Model.RECIPES[id].name })))));
   $('#bNodes').onclick = () => this.nodes.toggle();
+  $('#bColors').onclick = () => this.openColors();
   if (this.prefs.gh) document.documentElement.style.setProperty('--gh', this.prefs.gh + 'px');
   $('#bUndo').onclick = () => this.undo(); $('#bRedo').onclick = () => this.redo(); $('#bLab').onclick = () => this.lab.open();
   $('#bExport').onclick = () => this.exportDialog(); $('#bMenu').onclick = e => this.menu(e.currentTarget);
@@ -218,7 +219,7 @@ App.start = function (hot) {
   this.showTabs();
   if (saved && saved.layers && saved.layers.length) { try { this.setDoc(saved); } catch (e) { this.setDoc(Model.fromRecipe('silkDunes', Model.rngFor(4))); } }
   else this.setDoc(Model.fromRecipe('liquidMarble', Model.rngFor(21)));
-  this.showTabs();
+  this.showTabs(); this.paintColorChip();
   if (!store.get('tip1')) { store.set('tip1', 1); setTimeout(() => toast(this.isMobile() ? 'Drag any value sideways to change it, tap it to type. Tap the lock beside a value to keep it when you press Surprise me.' : 'Drag any value to scrub it, click to type, right-click to reset. Lock a value to keep it through Surprise me and Evolve.', { ms: 9000 }), 1800); }
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) try { window.claude.hot.snapshot(() => ({ doc: this.doc })); } catch (e) { }
 };

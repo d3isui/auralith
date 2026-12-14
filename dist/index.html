@@ -290,12 +290,25 @@ table.keys{border-collapse:collapse;width:100%}table.keys td{padding:4px 2px;fon
   .gn .fld{height:26px;min-height:26px}.gn select{height:26px;min-height:26px}
 }
 
+/* ---------- your colours ---------- */
+.mychip{height:26px;padding:0 7px;border:1px solid var(--line2);border-radius:13px;background:var(--bg2);display:inline-flex;align-items:center;gap:0;cursor:pointer;flex:none}
+.mychip[hidden]{display:none}
+.mychip i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1.5px var(--bg2);margin-left:-4px}
+.mychip i:first-child{margin-left:0}
+.mychip:hover{border-color:var(--acc)}
+.row.mycol{gap:4px}
+.mysample{height:14px;border-radius:4px;border:1px solid #0007;margin:4px 0 2px}
+#myLock{flex:1 1 100%;justify-content:center}
+
+@media (max-width:980px){#bStyle,#bRedo{display:none}.mychip{padding:0 5px}.mychip i{width:12px;height:12px}}
+
 </style>
 <div id="app">
   <header id="top">
     <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="bg1" x1="150" y1="380" x2="370" y2="130" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffc56b"/><stop offset=".5" stop-color="#f0806a"/><stop offset="1" stop-color="#a98bf0"/></linearGradient></defs><rect x="24" y="24" width="464" height="464" rx="116" fill="#111216"/><g fill="none" stroke="url(#bg1)" stroke-linecap="round" stroke-linejoin="round"><path d="M148 372 L256 138 L364 372" stroke-width="40"/><path d="M186 304 C 214 262, 238 264, 256 298 S 300 334, 326 292" stroke-width="26"/></g></svg><span>AURALITH</span><small>studio</small></div>
     <button class="btn pri" id="bSurprise" title="Make a new piece (Space)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg><span>Surprise me</span></button>
     <button class="ib" id="bStyle" title="Surprise me in a chosen style" aria-label="Choose a style"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="mychip" id="bColors" hidden aria-label="Your colours are locked in. Change them"></button>
     <span class="vsep"></span>
     <button class="ib" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button class="ib" id="bRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5 M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
@@ -2400,8 +2413,50 @@ const Model = (() => {
     d.mods.forEach((m, k) => { if (h.chance(.5)) d.mods[k] = clone(b.mods[k]); });
     return enforceLocks(d, base);
   }
+  /* ---------- your colours: build every palette of a piece from 1-5 chosen colours ---------- */
+  const lchOf = hex => Color.rgb2oklch(Color.hex2rgb(hex));
+  /* cfg: {list:[hex], shades:bool}. i = which palette slot, so a piece's palettes differ from one another */
+  function colorPalette(cfg, h, i = 0) {
+    const cols = (cfg.list || []).filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 5); if (!cols.length) return null;
+    let st = cols.map(c => ({ c, L: lchOf(c)[0] })).sort((a, b) => a.L - b.L);
+    const shades = cfg.shades || st.length == 1;
+    if (shades) {
+      const dk = lchOf(st[0].c), lt = lchOf(st[st.length - 1].c);
+      if (st.length == 1) {
+        const [L, C, H] = dk;
+        st = [{ c: Color.oklchHex(Math.min(.14, L * .45), C * .7, H), L: .1 }, { c: Color.oklchHex(L * .7 + .02, C * .95, H), L: L * .7 }, st[0], { c: Color.oklchHex(L + (1 - L) * .55, C * .55, H), L: .8 }, { c: Color.oklchHex(Math.max(.93, L), C * .25, H), L: .95 }].filter((s, k) => k == 2 || Math.abs(s.L - L) > .05);
+      } else {
+        if (dk[0] > .2 && h.chance(i == 0 ? .85 : .5)) st.unshift({ c: Color.oklchHex(Math.max(.06, dk[0] * .38), dk[1] * .75, dk[2]), L: 0 });
+        if (lt[0] < .85 && h.chance(.45)) st.push({ c: Color.oklchHex(Math.min(.96, lt[0] + (1 - lt[0]) * .6), lt[1] * .45, lt[2]), L: 1 });
+      }
+    }
+    let order = st.map(s => s.c);
+    const how = i == 0 ? h.pick(['ramp', 'ramp', 'ramp', 'reverse', 'shuffle']) : h.pick(['ramp', 'reverse', 'shuffle', 'shuffle', 'valley']);
+    if (how == 'reverse') order.reverse();
+    else if (how == 'shuffle' && order.length > 2) { for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(h.rng() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; } }
+    else if (how == 'valley' && order.length > 2) { const a = [], b = []; order.slice().reverse().forEach((c, k) => (k % 2 ? b : a).push(c)); order = a.concat(b.reverse()); }
+    if (order.length == 1) order = [order[0], order[0]];
+    return { name: 'Your colours', interp: 'oklab', ease: 'linear', stops: order.map((c, k) => ({ p: k / (order.length - 1), c })), mine: 1 };
+  }
+  /* Recolour a whole piece: palettes, chromatic solids and background; remove hue drift so the chosen colours stay true. */
+  function applyColors(d, cfg, rng) {
+    if (!cfg || !cfg.list || !cfg.list.length || d.locks['S:palettes']) return d;
+    const h = H(rng); d.palettes = d.palettes.map((_, i) => colorPalette(cfg, h, i)); if (!d.palettes.length) d.palettes = [colorPalette(cfg, h, 0)];
+    const near = (pal, hex) => { const L0 = lchOf(hex)[0]; let best = 0, bd = 9; for (let k = 0; k <= 48; k++) { const t = k / 48, dd = Math.abs(Color.rgb2oklab(Color.sample(pal, t))[0] - L0); if (dd < bd) { bd = dd; best = t; } } return palHex(pal, best); };
+    const bg = lchOf(d.canvas.bg); if (bg[1] > .025) d.canvas.bg = near(d.palettes[0], d.canvas.bg);
+    d.layers.forEach(L => {
+      if (d.locks['L:' + L.id]) return;
+      if (L.colorMode && lchOf(L.solid)[1] > .035) L.solid = near(d.palettes[L.palette] || d.palettes[0], L.solid);
+      L.p.hue = 0; if (!cfg.shades && !(L.p.trans > 0)) { L.p.sat = 1; L.p.bri = Math.min(L.p.bri, 1); }
+      if (L.p.irid > 0) L.p.irid = Math.min(L.p.irid, cfg.shades ? .3 : .12);
+    });
+    if (!Lock.sect(d, 'fx', 'hue')) d.fx.hue = 0; if (!Lock.sect(d, 'fx', 'temp')) d.fx.temp = 0; if (!Lock.sect(d, 'fx', 'tint')) d.fx.tint = 0;
+    if (!cfg.shades) { d.fx.splitSh = 0; d.fx.splitHi = 0; d.fx.bloomTint = 0; }
+    if (d.light.env == 4) d.light.env = 5;
+    return d;
+  }
   const rngFor = seed => mulberry((seed * 2654435761) >>> 0);
-  return { clone, defaults, blank, normalize, layer, applyMaterial, RECIPES, fromRecipe, surprise, randomizeLayer, randomizeList, randPalette, mutate, breed, enforceLocks, Lock, H, rngFor, palHex, uid };
+  return { colorPalette, applyColors, clone, defaults, blank, normalize, layer, applyMaterial, RECIPES, fromRecipe, surprise, randomizeLayer, randomizeList, randPalette, mutate, breed, enforceLocks, Lock, H, rngFor, palHex, uid };
 })();
 
 /* ==== wallcmd.js ==== */
@@ -2981,7 +3036,7 @@ App.panels.layer = p => {
     el('div', { class: 'row' }, el('span', { class: 'lk ph' }), el('span', { class: 'lab', text: 'Blend' }), bsel),
     paramRow(T.byId.opacity, oc),
     el('div', { class: 'row' }, el('span', { class: 'lk ph' }), mkField({ label: 'Seed', min: 0, max: 99999, int: true, nofill: true, get: () => L.seed, set: v => { L.seed = v; App.touch(); }, done: () => App.commit() }), ib('dice', 'New seed (R)', () => { L.seed = Math.floor(Math.random() * 99999); App.commit(); App.rebuild(['layer']); App.touch(); }))));
-  const rnd = g => () => { Model.randomizeLayer(d, L, rngNow(), [g]); App.commit(); App.rebuild(['layer', 'layers']); App.touch(); };
+  const rnd = g => () => { Model.randomizeLayer(d, L, rngNow(), [g]); if (g == 'color' && App.colorsOn()) L.p.hue = 0; App.commit(); App.rebuild(['layer', 'layers']); App.touch(); };
   p.append(section({ id: 'ly-gen', title: T.name, lockKey: 'Q:' + L.id + ':gen', onRand: rnd('gen') }, [el('p', { class: 'hint', text: T.desc + '.' }), ...(T.graph ? [el('div', { class: 'btnrow' }, el('button', { class: 'btn pri', html: icon('nodes') + '<span>Open node editor</span>', onclick: () => App.nodes.openFor(L) })), el('p', { class: 'hint', text: L.graph.nodes.length + ' nodes, ' + L.graph.links.length + ' connections. The dice jitters every node value and keeps the wiring.' })] : rows('gen'))]));
   p.append(section({ id: 'ly-xf', title: 'Transform & warp', open: false, lockKey: 'Q:' + L.id + ':xf', onRand: rnd('xf') }, rows('xf')));
   const src = el('select', { 'aria-label': 'Colour source', id: 'lySrc' }, ['Palette', 'Solid colour'].map((t, i) => el('option', { value: i, text: t, selected: i == L.colorMode }))); src.onchange = () => { L.colorMode = +src.value; App.commit(); rebuild(); App.touch(); };
@@ -3003,10 +3058,10 @@ App.panels.palette = p => {
   const re = () => App.rebuild(['palette', 'layers', 'layer']), live = () => { App.touch(); }, fin = () => { App.commit(); re(); };
   /* slots */
   const slots = d.palettes.map((pl, i) => el('div', { class: 'pslot' + (i == App.palSel ? ' sel' : ''), role: 'button', tabindex: 0, 'aria-label': 'Palette ' + (i + 1) + ' ' + pl.name, onclick: () => { App.palSel = i; App.stopSel = 0; App.rebuild(['palette']); } }, el('b', { text: i + 1 }), el('span', { class: 'gb', style: 'background:' + Color.cssGradient(pl) }), el('span', { style: 'font-size:11px;color:var(--tx2);width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text: pl.name })));
-  const addP = () => { if (d.palettes.length >= 8) return toast('Up to 8 palettes per project.'); d.palettes.push(Model.randPalette(Model.H(rngNow()), 'vivid')); App.palSel = d.palettes.length - 1; fin(); };
+  const addP = () => { if (d.palettes.length >= 8) return toast('Up to 8 palettes per project.'); d.palettes.push(App.colorsOn() ? Model.colorPalette(App.prefs.colors, Model.H(rngNow()), d.palettes.length) : Model.randPalette(Model.H(rngNow()), 'vivid')); App.palSel = d.palettes.length - 1; fin(); };
   const dupP = () => { if (d.palettes.length >= 8) return toast('Up to 8 palettes per project.'); const n = Model.clone(pal); n.name += ' copy'; d.palettes.push(n); App.palSel = d.palettes.length - 1; fin(); };
   const delP = () => { if (d.palettes.length < 2) return toast('A project needs at least one palette.'); const i = App.palSel; d.palettes.splice(i, 1); d.layers.forEach(L => { if (L.palette == i) L.palette = 0; else if (L.palette > i) L.palette--; }); if (d.fx.gmapPal >= i && d.fx.gmapPal > 0) d.fx.gmapPal--; App.palSel = Math.max(0, i - 1); fin(); App.touch(); };
-  p.append(section({ id: 'pal-slots', title: 'Project palettes', lockKey: 'S:palettes', onRand: () => { if (d.locks['S:palettes']) return toast('Palettes are locked.'); const h = Model.H(rngNow()); d.palettes[App.palSel] = Model.randPalette(h, h.pick(['night', 'vivid', 'vivid', 'pastel', 'deep'])); fin(); App.touch(); } },
+  p.append(section({ id: 'pal-slots', title: 'Project palettes', lockKey: 'S:palettes', onRand: () => { if (d.locks['S:palettes']) return toast('Palettes are locked.'); const h = Model.H(rngNow()); d.palettes[App.palSel] = App.colorsOn() ? Model.colorPalette(App.prefs.colors, h, App.palSel + 1) : Model.randPalette(h, h.pick(['night', 'vivid', 'vivid', 'pastel', 'deep'])); fin(); App.touch(); } },
     [...slots, el('div', { class: 'btnrow' }, el('button', { class: 'btn', text: 'New', onclick: addP }), el('button', { class: 'btn', text: 'Duplicate', onclick: dupP }), el('button', { class: 'btn', text: 'Delete', onclick: delP }), el('button', { class: 'btn', text: 'From image…', title: 'Extract a palette from a photo', onclick: () => App.paletteFromImage() }))]));
   /* gradient editor */
   const bar = el('div', { class: 'bar' }), ge = el('div', { class: 'gedit' }, bar), ctl = el('div', { style: 'display:flex;flex-direction:column;gap:3px' });
@@ -3204,6 +3259,68 @@ App.panels.styles = p => {
   p.append(g);
 };
 
+/* ==== ui-colors.js ==== */
+/* Auralith — "Your colours": choose 1-5 colours, lock them in, and every new piece is built from them. */
+App.prefs.colors = { list: [], on: 0, shades: 1 };
+App.colorsOn = function () { const c = this.prefs.colors; return !!(c && c.on && c.list && c.list.length); };
+App.colorsCfg = function () { const c = this.prefs.colors || (this.prefs.colors = { list: [], on: 0, shades: 1 }); c.list = (c.list || []).slice(0, 5); return c; };
+App.saveColors = function () { this.savePrefs(); this.paintColorChip(); };
+App.paintColorChip = function () {
+  const b = $('#bColors'); if (!b) return; const c = this.colorsCfg(), on = this.colorsOn();
+  b.hidden = !on; b.innerHTML = ''; if (!on) return;
+  b.append(...c.list.map(x => el('i', { style: 'background:' + x })));
+  b.title = 'New pieces use your ' + c.list.length + (c.list.length == 1 ? ' colour' : ' colours') + '. Click to change.';
+};
+App.recolorNow = function () {
+  if (!this.colorsCfg().list.length) return toast('Add a colour first.');
+  if (this.doc.locks['S:palettes']) return toast('This piece’s palettes are locked. Unlock them in Colour → Project palettes first.');
+  Model.applyColors(this.doc, this.prefs.colors, rngNow()); this.commit(); this.rebuild(); this.touch();
+};
+App.openColors = function () { if (this.isMobile()) this.prefs.tabM = 'palette'; else this.prefs.tabR = 'palette'; this.prefs.sec['pal-mine'] = true; this.savePrefs(); this.showTabs(); this.rebuild(['palette']); };
+{
+  const base = App.panels.palette;
+  App.panels.palette = p => {
+    const c = App.colorsCfg(), on = App.colorsOn(), re = () => { App.saveColors(); App.rebuild(['palette']); };
+    const rows = c.list.map((hex, i) => el('div', { class: 'row mycol' },
+      colorCtl(() => c.list[i], v => { c.list[i] = v; App.paintColorChip(); }, () => { App.saveColors(); App.rebuild(['palette']); }),
+      ib('x', 'Remove this colour', () => { c.list.splice(i, 1); if (!c.list.length) c.on = 0; re(); })));
+    const add = () => {
+      if (c.list.length >= 5) return;
+      let next = '#f2a65a';
+      if (c.list.length) { const [L, C, H] = Color.rgb2oklch(Color.hex2rgb(c.list[c.list.length - 1])); next = Color.oklchHex(L > .5 ? Math.max(.25, L - .35) : Math.min(.85, L + .35), Math.max(C, .08), (H + 150) % 360); }
+      c.list.push(next); re();
+    };
+    const fromPal = () => {
+      const pal = App.doc.palettes[App.palSel], seen = [];
+      pal.stops.forEach(s => { const a = Color.rgb2oklab(Color.hex2rgb(s.c)); if (!seen.some(q => Math.hypot(q.a[0] - a[0], q.a[1] - a[1], q.a[2] - a[2]) < .06)) seen.push({ c: s.c, a }); });
+      if (seen.length > 5) { const pick = []; for (let k = 0; k < 5; k++) pick.push(seen[Math.round(k * (seen.length - 1) / 4)]); seen.length = 0; seen.push(...pick); }
+      c.list = seen.map(s => s.c.toLowerCase()); re(); toast('Took ' + c.list.length + ' colours from “' + pal.name + '”');
+    };
+    const drop = async () => { try { const r = await new EyeDropper().open(); if (r && r.sRGBHex) { if (c.list.length >= 5) c.list[4] = r.sRGBHex; else c.list.push(r.sRGBHex); re(); } } catch (e) { } };
+    const lockBtn = el('button', { class: 'btn' + (on ? ' on' : ''), 'aria-pressed': on, id: 'myLock', html: icon(on ? 'lock' : 'unlock') + '<span>' + (on ? 'Locked in for new pieces' : 'Lock in for new pieces') + '</span>',
+      onclick: () => { if (!c.list.length) return toast('Add at least one colour first.'); c.on = c.on ? 0 : 1; re(); toast(c.on ? 'Surprise me, styles and Evolve now use your colours' : 'New pieces use random palettes again'); } });
+    if (on) lockBtn.style.cssText = 'color:var(--lock);border-color:var(--lock);background:color-mix(in srgb,var(--lock) 14%,transparent)';
+    const mode = el('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'How strictly to use your colours' }, [[0, 'Exactly these'], [1, 'These plus their shades']].map(([v, t]) =>
+      el('button', { class: 'chip' + ((c.shades ? 1 : 0) == v ? ' on' : ''), role: 'radio', 'aria-checked': (c.shades ? 1 : 0) == v, text: t, onclick: () => { c.shades = v; re(); } })));
+    let sample = null;
+    if (c.list.length) { const pal = Model.colorPalette({ ...c }, Model.H(mulberry(7)), 0); sample = el('div', { class: 'mysample', title: 'One palette built from your colours', style: 'background:' + Color.cssGradient(pal) }); }
+    const body = [
+      el('p', { class: 'hint', text: 'Pick one to five colours and lock them in. Surprise me, every style and the evolution lab then build each new piece from them.' }),
+      ...rows,
+      c.list.length < 5 ? el('div', { class: 'btnrow' }, el('button', { class: 'btn', html: icon('plus') + '<span>Add colour</span>', id: 'myAdd', onclick: add }),
+        el('button', { class: 'btn', text: 'From current palette', title: 'Take up to five colours from the palette selected below', onclick: fromPal }),
+        window.EyeDropper ? el('button', { class: 'btn', text: 'Pick from screen', onclick: drop }) : null) : el('p', { class: 'hint', text: 'Five colours is the most.' }),
+      c.list.length ? mode : null,
+      c.list.length ? el('p', { class: 'hint', text: c.list.length == 1 ? 'With one colour, its darker and lighter shades are always included.' : c.shades ? 'Adds deeper and paler tones of your colours for depth and lighting. No new hues.' : 'Only your colours and the blends between them. Shine, shadow and glow can still lighten or darken them.' }) : null,
+      sample,
+      c.list.length ? el('div', { class: 'btnrow' }, lockBtn, el('button', { class: 'btn', text: 'Recolour this piece', onclick: () => App.recolorNow() })) : null
+    ].filter(Boolean);
+    const sec = section({ id: 'pal-mine', title: on ? 'Your colours · locked in' : 'Your colours' }, body);
+    p.append(sec);
+    base(p);
+  };
+}
+
 /* ==== ui-nodes.js ==== */
 /* Auralith — node editor: a docked graph workspace for the selected Node Graph layer. */
 IC.nodes = 'M3 5h6v5H3z M15 4h6v5h-6z M15 14h6v5h-6z M9 7.5h2.5a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 M9 7.5h3a2 2 0 0 0 2-1h1';
@@ -3393,7 +3510,8 @@ App.commands = function () {
   add('Export…', 'Ctrl E', () => this.exportDialog()); add('Take snapshot', 'S', () => this.takeShot()); add('Save project', 'Ctrl S', () => this.saveProject()); add('Open project…', 'Ctrl O', () => $('#fileIn').click());
   add('Undo', 'Ctrl Z', () => this.undo()); add('Redo', 'Ctrl Shift Z', () => this.redo()); add('Fit canvas to view', 'F', () => this.fit()); add('Zoom to actual pixels', '1', () => this.actual());
   add('Play or pause the timeline', 'P', () => this.togglePlay()); add('Reseed everything', '', () => { d.seed = Math.floor(Math.random() * 99999); this.commit(); this.touch(); });
-  add('Palette from an image…', '', () => this.paletteFromImage()); add('Interface settings', '', () => this.settings()); add('Keyboard shortcuts', '?', () => this.keysHelp());
+  add('Palette from an image…', '', () => this.paletteFromImage());
+  add('Your colours: choose…', 'colour', () => this.openColors()); if (this.colorsCfg().list.length) { add(this.colorsOn() ? 'Your colours: unlock' : 'Your colours: lock in for new pieces', 'colour', () => { const c = this.colorsCfg(); c.on = c.on ? 0 : 1; this.saveColors(); this.rebuild(['palette']); }); add('Your colours: recolour this piece', 'colour', () => this.recolorNow()); } add('Interface settings', '', () => this.settings()); add('Keyboard shortcuts', '?', () => this.keysHelp());
   if (Host.canWallpaper) add('Set as wallpaper', '', () => this.setWallpaper());
   Object.keys(Model.RECIPES).forEach(id => add('New piece: ' + Model.RECIPES[id].name, 'style', () => this.surprise(id)));
   Object.keys(TYPES).forEach(t => add('Add layer: ' + TYPES[t].name, 'layer', () => this.addLayer(t)));
@@ -3440,7 +3558,7 @@ App.showTabs = function () {
     const need = this.doc && this.doc.layers.some(L => L.visible && !this.E.hasProg(L));
     if (need && this.dirty && !this._cmp) { this._cmp = true; this._raf = null; this.showBusy('Compiling shaders…'); this._raf = requestAnimationFrame(() => requestAnimationFrame(t2 => this.frame(t2))); return; }
     this._cmp = false; base.call(this, t); }; }
-App.surprise = function (style) { const d = Model.surprise(this.doc, rngNow(), style); this.sel = null; this.setDoc(d); status(d.name); };
+App.surprise = function (style) { const d = Model.surprise(this.doc, rngNow(), style); if (this.colorsOn()) Model.applyColors(d, this.prefs.colors, rngNow()); this.sel = null; this.setDoc(d); status(d.name); };
 App.togglePlay = function () { this.playing = !this.playing; this._lt = 0; if (!this.playing) this.commit(); this.rebuild(['canvas']); const b = $('#bPlay'); if (b) b.innerHTML = icon(this.playing ? 'pause' : 'play'); this.touch(); };
 const THEMES = [['graphite', 'Graphite'], ['obsidian', 'Obsidian'], ['midnight', 'Midnight'], ['dusk', 'Dusk'], ['paper', 'Paper'], ['porcelain', 'Porcelain']], THEME_ACC = { paper: '#c9741f', porcelain: '#2f6fd6', dusk: '#eaa0c4' };
 App.applyTheme = function () { const r = document.documentElement, P = this.prefs, acc = P.acc == '#f2a65a' && THEME_ACC[P.ui] ? THEME_ACC[P.ui] : P.acc; r.setAttribute('data-ui', P.ui); r.style.setProperty('--acc', acc); r.style.setProperty('--acc-a', acc + '2b'); this.touch(); };
@@ -3549,7 +3667,7 @@ App.lab = {
       el('div', { class: 'chips' }, scopes.map(([k, t]) => el('button', { class: 'chip' + (o.scope[k] ? ' on' : ''), 'aria-pressed': !!o.scope[k], text: t, onclick: e => { o.scope[k] = o.scope[k] ? 0 : 1; e.currentTarget.classList.toggle('on'); e.currentTarget.setAttribute('aria-pressed', !!o.scope[k]); save(); } }))),
       el('div', { class: 'btnrow', style: 'margin-top:10px;flex-direction:column' }, this.bNext, this.bUse, this.bBack))));
   },
-  spawn() { const o = this.o; this.vars = Array.from({ length: 8 }, (_, i) => Model.mutate(this.parent, { strength: o.strength * (.5 + i / 7), rate: o.rate, scope: o.scope }, rngNow())); this.sel = []; this.paint(); },
+  spawn() { const o = this.o; this.vars = Array.from({ length: 8 }, (_, i) => { const v = Model.mutate(this.parent, { strength: o.strength * (.5 + i / 7), rate: o.rate, scope: o.scope }, rngNow()); if (App.colorsOn() && o.scope.palette) Model.applyColors(v, App.prefs.colors, rngNow()); return v; }); this.sel = []; this.paint(); },
   paint() {
     const { W, H } = App.size(this.parent), tw = W >= H ? 320 : Math.max(96, Math.round(320 * W / H)), th = Math.max(64, Math.round(tw * H / W));
     this.grid.innerHTML = ''; App.thumbQueue.length = 0;
@@ -3612,6 +3730,7 @@ App.start = function (hot) {
   $('#bSurprise').onclick = () => this.surprise();
   $('#bStyle').onclick = e => popover(e.currentTarget, p => Object.keys(Model.RECIPES).forEach(id => p.append(el('button', { class: 'it row1', role: 'menuitem', onclick: () => { closePop(); this.surprise(id); } }, el('b', { text: Model.RECIPES[id].name })))));
   $('#bNodes').onclick = () => this.nodes.toggle();
+  $('#bColors').onclick = () => this.openColors();
   if (this.prefs.gh) document.documentElement.style.setProperty('--gh', this.prefs.gh + 'px');
   $('#bUndo').onclick = () => this.undo(); $('#bRedo').onclick = () => this.redo(); $('#bLab').onclick = () => this.lab.open();
   $('#bExport').onclick = () => this.exportDialog(); $('#bMenu').onclick = e => this.menu(e.currentTarget);
@@ -3641,7 +3760,7 @@ App.start = function (hot) {
   this.showTabs();
   if (saved && saved.layers && saved.layers.length) { try { this.setDoc(saved); } catch (e) { this.setDoc(Model.fromRecipe('silkDunes', Model.rngFor(4))); } }
   else this.setDoc(Model.fromRecipe('liquidMarble', Model.rngFor(21)));
-  this.showTabs();
+  this.showTabs(); this.paintColorChip();
   if (!store.get('tip1')) { store.set('tip1', 1); setTimeout(() => toast(this.isMobile() ? 'Drag any value sideways to change it, tap it to type. Tap the lock beside a value to keep it when you press Surprise me.' : 'Drag any value to scrub it, click to type, right-click to reset. Lock a value to keep it through Surprise me and Evolve.', { ms: 9000 }), 1800); }
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) try { window.claude.hot.snapshot(() => ({ doc: this.doc })); } catch (e) { }
 };
