@@ -102,6 +102,15 @@ const Model = (() => {
   const palHex = (pal, t) => Color.rgb2hex(Color.sample(pal, t));
 
   /* ---------- style recipes ---------- */
+  /* shared build for the blacklight carpets: dark ground, woven pattern, then a pile texture over everything */
+  function rinkCarpet(h, mode) {
+    const pal = h.pick([Color.fromHexList('Blacklight', '0b0616,ff2fa0,ff8a1f,f4ff3a,2fffb0,29c4ff,fdf8ff'), Color.fromHexList('Lane nine', '070b20,8a4bff,ff3f7f,ffc22e,3fe0d0,5b8cff,fff9ef'), Color.fromHexList('Slush puppy', '08091a,2f6bff,18d8ff,c06bff,ff4fb4,ffe14a,ffffff'), Color.fromHexList('Nacho cheese', '140a0a,ff4a2a,ffab1f,ffe84a,7be04a,28c7b8,fffbe8'), Color.fromHexList('Quarter past ten', '0a0a14,ff3d6e,ffd23f,3bceac,3f8efc,b15cff,fffaf2')]);
+    const g = h.pick([['#07060f', '1a0f38,07060f'], ['#060a1a', '0f1f4a,060a1a'], ['#0f0616', '33104a,0f0616'], ['#05100f', '0c3034,05100f'], ['#120608', '3a1020,120608']]);
+    return { palettes: [pal, Color.fromHexList('Ground', g[1])], bg: g[0], layers: [
+      layer('noise', { nOct: 4, nWarp: .5, scale: h.R(.7, 1.2), palMode: 0, opacity: .9 }, { palette: 1, name: 'Ground' }),
+      layer('blacklight', { blMode: mode, blDense: h.R(.85, 1.35), blGlow: h.R(.5, 1.2), blDust: h.R(.3, .8), blPile: .7, rot: h.R(-35, 35) * ([1, 2, 9].includes(mode) ? .5 : 1), scale: h.R(.9, 1.2), palMode: 0, drift: .4 }, { name: 'Pattern' }),
+      layer('blacklight', { blMode: 10, blPile: h.R(.55, .85) }, { solid: '#ffffff', blend: 1, name: 'Carpet pile' })], fx: { bloom: h.R(.25, .45), bloomThr: .65, vig: h.R(.2, .35), grain: .06 } };
+  }
   const RECIPES = {
     silkDunes: { name: 'Silk Dunes', make(h) {
       const pal = h.pal(h.pick(['night', 'vivid', 'vivid']));
@@ -910,7 +919,18 @@ const Model = (() => {
       const pal = h.pick([Color.fromHexList('Rewind', '121114,3b3f8f,e8493f,f7a531,2fb5a5,f8f2e2'), Color.fromHexList('Aerobics', '15101c,7a3ff2,ff4fa0,ffb02e,35d0e8,fbf6ec'), PAL('Retro Print'), PAL('Citrus Pop'), h.pal('vivid')]), back = h.pick([PAL('Vaporwave'), PAL('Peach Sorbet'), PAL('Lagoon'), PAL('Nightshade'), h.pal('vivid')]); pal.stops[0].c = '#121114'; pal.stops[pal.stops.length - 1].c = '#f8f2e2';
       return { palettes: [back, pal], bg: palHex(back, .5), layers: [layer('gradient', { gType: h.I(0, 1), rot: h.R(-60, 60), palMode: 0, palScale: .8 }, { name: 'Tabletop' }),
         layer('funk', { fkMode: 4, fkDense: h.R(.75, 1.4), fkMood: h.R(.2, 1), rot: h.pick([0, 0, h.R(-25, 25)]), relief: .2, lit: .4, palMode: 0, drift: .3 }, { palette: 1, mat: 'Satin', name: 'Cassettes' })], fx: { vig: .2, grain: .1 } };
-    } }
+    } },
+    /* ---- arcade and bowling-alley carpet ---- */
+    cosmicBowl: { name: 'Cosmic Bowl', make: h => rinkCarpet(h, 0) },
+    strikeNight: { name: 'Strike Night', make: h => rinkCarpet(h, 1) },
+    tokenAlley: { name: 'Token Alley', make: h => rinkCarpet(h, 2) },
+    laserTag: { name: 'Laser Tag', make: h => rinkCarpet(h, 3) },
+    galaxySwirl: { name: 'Galaxy Swirl', make: h => rinkCarpet(h, 4) },
+    partyStreamers: { name: 'Party Streamers', make: h => rinkCarpet(h, 5) },
+    atomicLanes: { name: 'Atomic Lanes', make: h => rinkCarpet(h, 6) },
+    geoClash: { name: 'Geo Clash', make: h => rinkCarpet(h, 7) },
+    fireworkFloor: { name: 'Firework Floor', make: h => rinkCarpet(h, 8) },
+    cinemaLobby: { name: 'Cinema Lobby', make: h => rinkCarpet(h, 9) }
   };
 
   function fromRecipe(id, rng, base) {

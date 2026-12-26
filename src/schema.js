@@ -262,6 +262,8 @@ const TYPES = {
     ps('gvMode', 'Pattern', ['Supergraphic', 'Flower power', 'Melting checks', 'Leopard'], 0), pf('gvBands', 'Stripes / checks', 2, 12, 4, { r: [3, 7], show: p => p.gvMode == 0 || p.gvMode == 2 }), pf('gvMelt', 'Melt', 0, 2, 1, { r: [.6, 1.5], show: p => p.gvMode > 1 }), pf('gvLine', 'Line weight', 0, 2, .3, { r: [0, .8], show: p => p.gvMode != 2 }), pb('gvCut', 'Transparent background', 0)] },
   funk: { name: 'Funky Things', desc: 'Googly eyes, trippy mushrooms, vinyl, roller-rink squiggles and cassettes', alpha: true, params: [
     ps('fkMode', 'Subject', ['Googly eyes', 'Mushrooms', 'Vinyl record', 'Squiggles', 'Cassettes'], 0), pf('fkDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.3], show: p => p.fkMode != 2 }), pf('fkMood', 'Mood', 0, 1, .5, { tip: 'Sleepy eyelids, rainbow shine, neon glow or messy stacking, depending on the subject', show: p => p.fkMode != 1 })] },
+  blacklight: { name: 'Blacklight Carpet', desc: 'Arcade, bowling-alley and cinema carpet in glow-in-the-dark colours', alpha: true, params: [
+    ps('blMode', 'Carpet', ['Cosmic bowl', 'Strike night', 'Token alley', 'Laser tag', 'Galaxy swirl', 'Party streamers', 'Atomic lanes', 'Geo clash', 'Fireworks', 'Cinema lobby', 'Carpet pile only'], 0), pf('blDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.3] }), pf('blGlow', 'Glow', 0, 2, .8, { r: [.3, 1.3], show: p => p.blMode < 10 }), pf('blDust', 'Flecks', 0, 1, .5, { show: p => p.blMode < 10 }), pf('blPile', 'Carpet pile', 0, 1, .7)] },
   graph: { name: 'Node Graph', desc: 'Your own generator, wired from source, math and domain nodes', graph: true, params: [] }
 };
 for (const t in TYPES) {
