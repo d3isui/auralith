@@ -203,7 +203,7 @@ const TYPES = {
     ps('wdMode', 'Mode', ['Façade', 'Skyline', 'Window light'], 0), pf('wdLit', 'Lights on', 0, 1, .4), pf('wdGap', 'Spacing', .05, .8, .32, { r: [.2, .5] }), pf('wdFrame', 'Frame', 0, 2, .8), pf('wdCurtain', 'Blinds / softness', 0, 1, .6),
     pf('wdVar', 'Variation', 0, 1, .7), pi('wdLayers', 'Skyline depth', 1, 5, 4, { show: p => p.wdMode == 1 })] },
   textile: { name: 'Woven Textile', desc: 'Houndstooth, gingham, tartan, herringbone, argyle and basket weave', params: [
-    ps('txWeave', 'Weave', ['Houndstooth', 'Gingham', 'Tartan', 'Herringbone', 'Argyle', 'Basket'], 0), pi('txThreads', 'Threads', 2, 48, 8, { r: [4, 28] }), pf('txThread', 'Thread depth', 0, 1, .5), pf('txVar', 'Yarn variation', 0, 1, .4), pf('txLow', 'Dark yarn colour', 0, .8, .05, { r: [0, .2] })] },
+    ps('txWeave', 'Weave', ['Houndstooth', 'Gingham', 'Tartan', 'Herringbone', 'Argyle', 'Basket'], 0), pi('txThreads', 'Threads', 2, 48, 8, { r: [4, 28] }), pf('txThread', 'Thread depth', 0, 1, .5), pf('txVar', 'Yarn variation', 0, 1, .4), pf('txLow', 'Dark yarn colour', 0, .8, .05, { r: [0, .2] }), pf('txFuzz', 'Brushed nap', 0, 1.5, 0, { r: [0, .6] })] },
   wood: { name: 'Wood', desc: 'Wood grain, planks, chevron parquet and tree rings', params: [
     ps('woMode', 'Cut', ['Solid board', 'Planks', 'Chevron parquet', 'Tree rings'], 0), pf('woRings', 'Ring density', .3, 4, 1, { log: true, r: [.6, 1.7] }), pf('woFigure', 'Figure', 0, 2, 1, { r: [.5, 1.5] }), pf('woContrast', 'Grain contrast', 0, 1.6, 1, { r: [.7, 1.2] }),
     pf('woFibre', 'Fibres & pores', 0, 1.5, .8), pf('woKnots', 'Knots / checks', 0, 1, .2, { r: [0, .5] }), pf('woPlank', 'Board size', .3, 3, 1, { log: true, show: p => p.woMode == 1 || p.woMode == 2 }), pf('woTone', 'Board variation', 0, 1, .5), pf('woGap', 'Joint width', 0, 2, .5)] },
@@ -221,6 +221,23 @@ const TYPES = {
     ps('boMode', 'Type', ['Lightning', 'Plasma arcs', 'Heartbeat'], 0), pi('boCount', 'Count', 1, 4, 1), pi('boBranch', 'Branches', 0, 9, 6, { show: p => p.boMode == 0 }), pf('boJag', 'Jaggedness', 0, 2.5, 1, { r: [.6, 1.5] }), pf('boWidth', 'Width', .3, 5, 1, { log: true, r: [.8, 1.8] }), pf('boGlow', 'Glow', 0, 2, 1, { r: [.6, 1.3] })] },
   elements: { name: 'Elements', desc: 'Fire, wind, water and earth', params: [
     ps('elMode', 'Element', ['Fire', 'Wind', 'Water', 'Earth'], 0), pf('elForce', 'Force', 0, 2, 1, { r: [.5, 1.4] }), pf('elDetail', 'Detail', .3, 4, 1, { log: true, r: [.7, 1.6] }), pf('elHeight', 'Height / depth', .1, 1.6, .8, { r: [.5, 1] })] },
+  sport: { name: 'Sports Balls', desc: 'Laces, seams, felt and dimples, close up', params: [
+    ps('spBall', 'Ball', ['Football', 'Baseball', 'Basketball', 'Tennis', 'Golf', 'Soccer', 'Volleyball'], 0), pf('spStitch', 'Stitch / seam size', .4, 2, 1, { log: true, r: [.8, 1.25] }), pf('spGrain', 'Surface grain', 0, 1.5, 1, { r: [.6, 1.2] })] },
+  gems: { name: 'Gemstones', desc: 'Faceted stones: scattered, pavé-set or one large cut', alpha: true, params: [
+    ps('gmMode', 'Setting', ['Scattered', 'Pavé', 'Single stone'], 0), ps('gmCut', 'Cut', ['Brilliant', 'Emerald', 'Hexagon', 'Princess', 'Trillion', 'Mixed'], 5), pf('gmFire', 'Fire', 0, 1.2, .85, { r: [.6, 1] }), pf('gmFill', 'Density', 0, 1, .8, { r: [.5, 1] }), pf('gmCoh', 'Colour coherence', 0, 1, .3)] },
+  potions: { name: 'Potions', desc: 'Shelves of bubbling bottles', alpha: true, params: [
+    pf('poFill', 'Bottles', .1, 1, .9, { r: [.7, 1] }), pf('poBubble', 'Bubbles', 0, 1, .5), pf('poGlow', 'Glow', 0, 1.5, .7, { r: [.3, 1] })] },
+  keys: { name: 'Keys', desc: 'Piano keys and computer keycaps', params: [
+    ps('kyMode', 'Type', ['Piano', 'Keyboard'], 0), pf('kyTint', 'Colour the keys', 0, 1, 0), pf('kyPress', 'Pressed / wide keys', 0, 1, .15, { r: [0, .35] }), pf('kyLegend', 'Letters', 0, 1, 1, { norand: true, show: p => p.kyMode == 1 }), pf('kyGlow', 'Backlight', 0, 1, .5, { show: p => p.kyMode == 1 })] },
+  farm: { name: 'Farm', desc: 'A barn and silo, barn doors, and standing wheat', alpha: true, params: [
+    ps('faMode', 'Subject', ['Barn', 'Barn door', 'Wheat'], 0), pf('faDetail', 'Detail', .4, 2.5, 1, { log: true, r: [.75, 1.3] }), pf('faWind', 'Wind', 0, 1.5, .5, { show: p => p.faMode == 2 })] },
+  sketch: { name: 'Sketch', desc: 'Crosshatching, charcoal and stippling on paper', params: [
+    ps('skMode', 'Medium', ['Crosshatch', 'Charcoal', 'Stipple'], 0), ps('skField', 'Subject', ['Folds', 'Spheres', 'Hills', 'Clouds'], 0), pf('skDense', 'Stroke density', .3, 3, 1, { log: true, r: [.7, 1.5] }), pf('skPen', 'Pen weight', .3, 2.5, 1, { log: true, r: [.8, 1.4] }),
+    pf('skContrast', 'Contrast', .4, 2.5, 1, { r: [.8, 1.4] }), pf('skWobble', 'Hand wobble', 0, 2, .8), pf('skTint', 'Ink colour range', 0, 1.5, .3), pb('skCut', 'Transparent paper', 0)] },
+  concrete: { name: 'Concrete', desc: 'Cast, board-formed and weathered concrete', params: [
+    ps('ccMode', 'Finish', ['Smooth cast', 'Board-formed', 'Weathered'], 0), pf('ccStain', 'Staining', 0, 1.5, .7), pf('ccPits', 'Air holes', 0, 1, .4), pf('ccCrack', 'Cracks', 0, 1, .5, { show: p => p.ccMode == 2 }), pb('ccPanel', 'Panel joints', 1)] },
+  molten: { name: 'Molten', desc: 'Lava, glowing coals, patterned steel and sparks', params: [
+    ps('moMode', 'Type', ['Lava', 'Coals', 'Pattern-welded steel', 'Sparks'], 0), pf('moHeat', 'Heat', 0, 1, .55, { r: [.35, .85] }), pf('moScale', 'Detail', .3, 4, 1, { log: true, r: [.7, 1.5] })] },
   graph: { name: 'Node Graph', desc: 'Your own generator, wired from source, math and domain nodes', graph: true, params: [] }
 };
 for (const t in TYPES) {

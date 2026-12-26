@@ -256,8 +256,8 @@ float txS(float x,float w){float u=abs(fract(x+.25)-.5);w=clamp(w,1e-4,.25);retu
 float txT(float x,float w){float f=fract(x);float n=8.;float i=floor(f*n*2.);float a=h11(floor(i/2.)*0.+min(i,n*2.-1.-i)*3.1+floor(gSd.x)*1.7);float b=min(i,n*2.-1.-i);
   return b<1.?1.:b>5.5?.12+.1*a:b<3.?.18+.12*a:floor(a*4.)/4.+.1;}
 G gen(vec2 p){
-  int m=int(p_txWeave+.5);vec2 x=p*5.;float aa=(gPx*1.3+gSoft)*5.;float N=max(floor(p_txThreads+.5),2.);
-  vec2 tx=x*N;float fade=smoothstep(.42,.12,aa*N);float tw=txS((tx.x+tx.y)*.25,aa*N*.35);tw=mix(.5,tw,fade);
+  int m=int(p_txWeave+.5);float nap=0.;if(p_txFuzz>0.){float n1=fibre(p+gSd.xy,210.,.020,4.),n2=fibre(p+gSd.yz,340.,.013,5.);nap=n1*.6+n2*.4;p+=p_txFuzz*.0030*vec2(n1,n2);}vec2 x=p*5.;float aa=(gPx*1.3+gSoft)*5.;float N=max(floor(p_txThreads+.5),2.);
+  vec2 tx=x*N;float fade=smoothstep(.42,.12,aa*N);float ts=txS((tx.x+tx.y)*.25,max(aa*N*.35,.10));float tw=txS((tx.x+tx.y)*.25,aa*N*.35+.14*p_txFuzz);tw=mix(.5,tw,fade);
   float v=0.,h=0.,occ=1.;
   if(m==0){vec2 y=x;float cx=txS(y.x*.5,aa*.5),cy=txS(y.y*.5,aa*.5);float w=txS(y.x+y.y,aa*1.42);v=mix(cy,cx,w);h=v*.25;}
   else if(m==1){float cx=txS(x.x*.5,aa*.5),cy=txS(x.y*.5,aa*.5);v=(cx+cy)*.5;v=mix(v,mix(cx,cy,tw),.35*fade);h=.1*tw;}
@@ -268,9 +268,9 @@ G gen(vec2 p){
     v=mix(v,1.,(1.-smoothstep(lw-A,lw+A,dl))*txS(dash*6.,A*6.));h=ck*.2;}
   else{vec2 id=floor(x*1.6);vec2 f=fract(x*1.6)-.5;float ov=mod(id.x+id.y,2.);vec2 q=ov<.5?f:f.yx;float b=cos(q.x*2.6)*sqrt(max(1.-q.y*q.y*3.4,0.));
     float st=.5+.5*cos(q.y*TAU*3.);v=mix(.25,.75,ov)+(h21(id+gSd.xy)-.5)*.3;h=b*1.2+st*.12;occ=mix(.35,1.,smoothstep(0.,.75,b));}
-  float th=.5+.5*mix(cos((tx.x)*TAU),cos((tx.y)*TAU),step(.5,tw));
+  float th=.5+.5*mix(cos((tx.x)*TAU),cos((tx.y)*TAU),ts);
   float nu=gnd(vec2(tx.x*.9,p.y*3.)+gSd.xy).x*.5+gnd(vec2(p.x*3.,tx.y*.9)+gSd.yz).x*.5;
   v=mix(p_txLow,1.,clamp(v,0.,1.))+(nu*.10*fade+gnd(p*1.4+gSd.zx).x*.22)*p_txVar;
-  occ*=mix(1.,mix(.62,1.06,th),p_txThread*fade);h+=p_txThread*fade*(.10*th+.08*tw)+nu*.03*fade;
+  occ*=mix(1.,mix(.62,1.06,th),p_txThread*fade);h+=p_txThread*fade*(.10*th+.08*tw)+nu*.03*fade;v+=nap*.10*p_txFuzz;occ*=1.+nap*.34*p_txFuzz;h+=nap*.10*p_txFuzz;
   return G(clamp(v,0.,1.),h,1.,occ);
 }`;

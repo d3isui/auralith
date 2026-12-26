@@ -67,6 +67,11 @@ float fbm(vec3 p,float oct,float lac,float gain,int kind){
   return .5+.5*s/max(n,1e-4);
 }
 float fbm2(vec2 p,int oct){float s=0.,a=.5;for(int i=0;i<oct;i++){s+=a*gnd(p).x;a*=.5;p=p*2.03+vec2(13.7,7.1);}return .5+.5*s;}
+/* short combed hairs: noise averaged along a slowly turning direction. F = hairs per unit, len = hair length */
+float fibre(vec2 p,float F,float len,float turn){
+  float an=gnd(p*6.+3.7).x*turn+gnd(p*19.+1.3).x*turn*.8;vec2 d=vec2(cos(an),sin(an))*len/6.;float s=0.;
+  for(int i=-3;i<=3;i++)s+=gnd((p+d*float(i))*F).x;return clamp(s*.36,-1.,1.);
+}
 vec3 hueRot(vec3 c,float a){const vec3 k=vec3(.57735);float ca=cos(a),sa=sin(a);return c*ca+cross(k,c)*sa+k*dot(k,c)*(1.-ca);}
 float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 float sdBox(vec2 p,vec2 b){vec2 d=abs(p)-b;return length(max(d,0.))+min(max(d.x,d.y),0.);}
