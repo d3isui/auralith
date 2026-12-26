@@ -256,6 +256,12 @@ const TYPES = {
     ps('puMode', 'Motion', ['Scattered', 'Comets'], 0), ps('puShape', 'Shape', ['Star', 'Sparkle', 'Heart', 'Mixed'], 0), pf('puFill', 'Density', 0, 1, .65, { r: [.4, .85] }), pf('puRound', 'Puffiness', 0, 2, 1, { r: [.6, 1.4] }), pf('puLine', 'Outline', 0, 2, 0, { r: [0, 1] }), pf('puShine', 'Shine', 0, 1, .6)] },
   cavern: { name: 'Cavern', desc: 'Layered cave mouths with spikes, vines and light beyond', alpha: true, params: [
     pi('cvLayers', 'Depth layers', 1, 8, 6, { r: [4, 7] }), pf('cvOpen', 'Opening', .3, 1.6, 1, { r: [.8, 1.2] }), pf('cvSpike', 'Spikes', 0, 2, 1, { r: [.5, 1.4] }), pf('cvVine', 'Vines', 0, 1, .5), pf('cvGlow', 'Rim light', 0, 1.5, .7, { r: [.4, 1] })] },
+  disco: { name: 'Disco', desc: 'Mirror ball, mirror-tile walls and the light spots they throw', alpha: true, params: [
+    ps('diMode', 'Piece', ['Mirror ball', 'Mirror wall', 'Light spots'], 0), pf('diTiles', 'Tile count', .4, 2.5, 1, { log: true, r: [.75, 1.35] }), pf('diJitter', 'Tile wobble', 0, 2, 1, { r: [.5, 1.4], show: p => p.diMode < 2 }), pf('diColor', 'Coloured light', 0, 1, .8, { show: p => p.diMode < 2 }), pf('diSpark', 'Glints', 0, 1, .7, { show: p => p.diMode < 2 })] },
+  groovy: { name: 'Groovy', desc: 'Supergraphic stripes, retro flowers, melting checks and leopard print', params: [
+    ps('gvMode', 'Pattern', ['Supergraphic', 'Flower power', 'Melting checks', 'Leopard'], 0), pf('gvBands', 'Stripes / checks', 2, 12, 4, { r: [3, 7], show: p => p.gvMode == 0 || p.gvMode == 2 }), pf('gvMelt', 'Melt', 0, 2, 1, { r: [.6, 1.5], show: p => p.gvMode > 1 }), pf('gvLine', 'Line weight', 0, 2, .3, { r: [0, .8], show: p => p.gvMode != 2 }), pb('gvCut', 'Transparent background', 0)] },
+  funk: { name: 'Funky Things', desc: 'Googly eyes, trippy mushrooms, vinyl, roller-rink squiggles and cassettes', alpha: true, params: [
+    ps('fkMode', 'Subject', ['Googly eyes', 'Mushrooms', 'Vinyl record', 'Squiggles', 'Cassettes'], 0), pf('fkDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.3], show: p => p.fkMode != 2 }), pf('fkMood', 'Mood', 0, 1, .5, { tip: 'Sleepy eyelids, rainbow shine, neon glow or messy stacking, depending on the subject', show: p => p.fkMode != 1 })] },
   graph: { name: 'Node Graph', desc: 'Your own generator, wired from source, math and domain nodes', graph: true, params: [] }
 };
 for (const t in TYPES) {
