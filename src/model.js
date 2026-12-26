@@ -683,7 +683,7 @@ const Model = (() => {
     wheatField: { name: 'Wheat Field', make(h) {
       const sky = h.pick([PAL('Peach Sorbet'), PAL('Sunset Boulevard'), PAL('Glacier'), PAL('Desert Dusk'), h.pal('vivid')]), pal = h.pick([Color.fromHexList('Wheat', '3a2408,7a5212,c08f2a,e6c25a,f8e9b0'), Color.fromHexList('Wheat', '3a2408,7a5212,c08f2a,e6c25a,f8e9b0'), PAL('Matcha'), PAL('Gold Leaf')]);
       return { palettes: [sky, pal], bg: palHex(pal, .3), layers: [layer('gradient', { gType: 0, invert: 1, palMode: 0, palOff: .15, palScale: .85, gNoise: .2 }, { name: 'Sky' }),
-        layer('gradient', { gType: 1, scale: h.R(.3, .5), invert: 1, vBias: -1.5, opacity: .8, ox: h.R(-.4, .4), oy: h.R(0, .2) }, { blend: 2, solid: '#fff0cc', name: 'Sun' }),
+        layer('gradient', { gType: 1, opacity: .85, mask: 1, maskSize: h.R(.04, .1), maskFeather: h.R(.35, .6), maskX: h.R(-.5, .5), maskY: h.R(0, .25) }, { blend: 2, solid: '#fff0cc', name: 'Sun' }),
         layer('farm', { faMode: 2, faWind: h.R(.3, 1.1), faDetail: h.R(.7, 1.2), oy: h.R(-.05, .1), scale: h.R(1, 1.3), relief: .3, lit: .4, palMode: 0, drift: .4 }, { palette: 1, mat: 'Matte paper', name: 'Wheat' })], fx: { bloom: .25, bloomThr: .75, vig: .25, grain: .09 } };
     } },
     flannel: { name: 'Flannel', make(h) {
@@ -701,8 +701,8 @@ const Model = (() => {
     } },
     concreteWall: { name: 'Concrete', make(h) {
       const pal = h.pick([Color.fromHexList('Concrete', '2b2c2e,5c5e60,8d8f8f,b7b7b3,d9d8d2'), Color.fromHexList('Concrete', '2b2c2e,5c5e60,8d8f8f,b7b7b3,d9d8d2'), Color.fromHexList('Warm concrete', '2e2925,665c53,988b7d,c2b6a6,e2d9cb'), PAL('Graphite'), h.pal('pastel')]), md = h.I(0, 2);
-      return { palettes: [pal], bg: palHex(pal, .5), layers: [layer('concrete', { ccMode: md, ccStain: h.R(.4, 1), ccPits: h.R(.2, .7), ccCrack: h.R(.3, .8), ccPanel: md == 1 ? 0 : h.pick([1, 1, 0]), relief: .32, palMode: 0, scale: h.R(.9, 1.5) }, { mat: 'Matte paper', name: 'Concrete' }),
-        layer('gradient', { gType: 0, rot: h.R(-60, 60), opacity: h.R(.2, .45) }, { blend: 4, solid: '#ffffff', name: 'Raking light' })], fx: { vig: .3, grain: .08 } };
+      return { palettes: [pal, Color.fromHexList('Light', '101010,808080,f6f6f6')], bg: palHex(pal, .5), layers: [layer('concrete', { ccMode: md, ccStain: h.R(.4, 1), ccPits: h.R(.2, .7), ccCrack: h.R(.3, .8), ccPanel: md == 1 ? 0 : h.pick([1, 1, 0]), relief: .32, palMode: 0, scale: h.R(.9, 1.5) }, { mat: 'Matte paper', name: 'Concrete' }),
+        layer('gradient', { gType: 0, rot: h.R(-60, 60), opacity: h.R(.35, .65), palMode: 0 }, { blend: 4, palette: 1, name: 'Raking light' })], fx: { vig: .3, grain: .08 } };
     } },
     forgeCoals: { name: 'Forge Coals', make(h) {
       const pal = h.pick([Color.fromHexList('Forge', '0b0808,3a0a05,a82008,f26a12,ffd27a'), Color.fromHexList('Forge', '0b0808,3a0a05,a82008,f26a12,ffd27a'), PAL('Blood Moon'), Color.fromHexList('Gas forge', '05070c,0a1f4a,1f5fd0,6fd0ff,f0fbff')]);
@@ -721,6 +721,141 @@ const Model = (() => {
     lavaFlow: { name: 'Lava Flow', make(h) {
       const pal = h.pick([Color.fromHexList('Lava', '0a0707,4a0d04,c42a06,ff7a14,ffe08a'), Color.fromHexList('Lava', '0a0707,4a0d04,c42a06,ff7a14,ffe08a'), PAL('Ember'), PAL('Blood Moon'), Color.fromHexList('Sulphur', '07080d,1a1a5c,3b4fe0,8fb4ff,f2f6ff')]); pal.stops[0].c = '#0a0808';
       return { palettes: [pal], bg: '#080505', layers: [layer('molten', { moMode: 0, moHeat: h.R(.3, .8), moScale: h.R(.7, 1.4), rot: h.R(-60, 60), relief: .55, lit: .55, emit: .45, palMode: 0, drift: .5 }, { mat: 'Clay', name: 'Lava' })], fx: { bloom: h.R(.4, .75), bloomThr: .5, vig: .35, grain: .07 } };
+    } },
+    /* ---- ink, relief, scales, crystal, rope, paint, labels, puffy stars, caverns ---- */
+    wobblyInk: { name: 'Wobbly Ink', make(h) {
+      const pal = h.pick([Color.fromHexList('Funnies', '141214,2f7f8c,e2553d,f3b33d,b9cf5a,f6ead0'), Color.fromHexList('Saturday', '141214,6a4a9c,ef7f5a,5fb6c9,f4d35e,f8efe0'), PAL('Retro Print'), PAL('Coral Reef'), h.pal('vivid'), h.pal('pastel')]); pal.stops[0].c = '#141214';
+      return { palettes: [pal], bg: palHex(pal, .6), layers: [layer('ink', { ikMode: 0, ikLine: h.R(.95, 1.5), ikWobble: h.R(.8, 1.6), ikFill: h.R(.4, .85), scale: h.R(.75, 1.5), rot: h.R(-30, 30), palMode: 0 }, { name: 'Ink patches' })], fx: { vig: .1, grain: .08 } };
+    } },
+    cartoonStripes: { name: 'Cartoon Stripes', make(h) {
+      const pal = h.pick([Color.fromHexList('Jumper', '141214,1f6f6b,e07a3f,f2c14e,fbf4e4'), Color.fromHexList('Awning', '141214,2d4f8f,7fb2d6,e9785f,fdf6ea'), PAL('Retro Print'), h.pal('vivid'), h.pal('pastel')]); pal.stops[0].c = '#141214';
+      return { palettes: [pal], bg: palHex(pal, 1), layers: [layer('ink', { ikMode: 1, ikLine: h.R(.95, 1.5), ikWobble: h.R(.8, 1.7), ikFill: h.R(.3, .9), scale: h.R(.75, 1.35), rot: h.pick([0, 0, h.R(-35, 35), 90]), palMode: 0 }, { name: 'Striped jumper' })], fx: { vig: .12, grain: .08 } };
+    } },
+    noirInk: { name: 'Noir Ink', make(h) {
+      const pal = h.pick([Color.fromHexList('Cold ink', '060709,5c7391,aac0d6,f4f8fb'), Color.fromHexList('Sepia noir', '0b0806,7d5a3c,cdb08a,f8f0e0'), Color.fromHexList('Red light', '080507,8f1f2d,d9554f,fbeee6'), Color.fromHexList('Green screen', '040806,2f6b52,8cc7a0,f0fbf2'), h.pal('night')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('ink', { ikMode: 2, ikLine: h.R(.6, 1.4), ikWobble: h.R(.5, 1.6), ikFill: h.R(.5, 1), scale: h.R(.7, 1.4), rot: h.R(-60, 60), palMode: 0 }, { name: 'Noir shadows' })], fx: { vig: .15, grain: .12 } };
+    } },
+    markerDoodles: { name: 'Marker Doodles', make(h) {
+      const pal = h.pick([Color.fromHexList('Black marker', '101012,101012,101012,101012,fbfaf5'), Color.fromHexList('Classroom', '16181d,c8372d,1f5fae,2c8a4b,fbfaf4'), Color.fromHexList('Highlighters', 'e6317f,00a3c4,f08a00,5b3fd1,fffdf5'), Color.fromHexList('Chalkboard', 'f6f3ea,ffd166,8fd3c1,f49a9a,1d2b28'), Color.fromHexList('Kraft', '2a1a12,7a2e1e,2c4d4a,3b2a1e,d8b98c')]);
+      return { palettes: [pal], bg: palHex(pal, 1), layers: [layer('ink', { ikMode: 3, ikCut: 1, ikLine: h.R(.9, 1.5), ikWobble: h.R(.8, 1.8), ikFill: h.R(.65, 1), scale: h.R(.7, 1.3), rot: h.R(-14, 14), palMode: 0 }, { name: 'Doodles' })], fx: { vig: .06, grain: .08 } };
+    } },
+    carvedStone: { name: 'Carved Stone', make(h) {
+      const pal = h.pick([Color.fromHexList('Granite', '14171a,3d4448,6f787a,a3aba8,dfe3da'), Color.fromHexList('Mossy', '10150f,37432f,6b7558,a4a888,e3e1c8'), Color.fromHexList('Basalt', '08090c,20252d,424b57,7b8794,cfd8de'), PAL('Sandstone'), PAL('Copper Patina')]);
+      return { palettes: [pal], bg: palHex(pal, .3), layers: [layer('relief', { reMode: 0, reDense: h.R(.8, 1.4), reDepth: h.R(.85, 1.2), reWear: h.R(.5, 1.1), scale: h.R(.75, 1.35), relief: .42, palMode: 0 }, { mat: 'Matte paper', name: 'Carving' })], fx: { vig: .35, grain: .07 } };
+    } },
+    glowingRunes: { name: 'Glowing Runes', make(h) {
+      const glow = h.pick(['43f0d0', 'ffb347', '9b7bff', '7dff8a', 'ff5f7a', '5fc4ff']), pal = Color.fromHexList('Inlay', '040506,10151a,1d262d,26323a,' + glow + ',' + glow);
+      [0, .25, .48, .62, .84, 1].forEach((x, i) => { pal.stops[i].p = x; });
+      return { palettes: [pal], bg: '#050608', layers: [layer('relief', { reMode: h.pick([0, 0, 1]), reDense: h.R(.8, 1.3), reDepth: 1, reWear: h.R(.4, .9), reTint: 0, reGlow: h.R(.75, 1), scale: h.R(.75, 1.4), relief: .4, lit: .75, emit: .5, palMode: 0, drift: .4 }, { mat: 'Matte paper', name: 'Runes' })], fx: { bloom: h.R(.55, .9), bloomThr: .45, vig: .45, grain: .07 } };
+    } },
+    glyphWall: { name: 'Glyph Wall', make(h) {
+      const pal = h.pick([Color.fromHexList('Tomb paint', '231409,2f5d7c,c98a4b,a83a24,f1ddb0'), Color.fromHexList('Limestone', '2a1d12,7b5638,c09a6c,dcbf92,f6e8cb'), Color.fromHexList('Torchlight', '120705,4a1d10,8f4a22,c9833f,f4cf8a'), Color.fromHexList('Night temple', '070a18,1c2a5a,41508c,c79a3f,f3dfa6')]);
+      return { palettes: [pal, Color.fromHexList('Torch', '16100c,8c8070,fff6e4')], bg: palHex(pal, .5), layers: [layer('relief', { reMode: 1, reDense: h.R(.75, 1.2), reDepth: h.R(.8, 1.1), reWear: h.R(.4, .9), reTint: h.pick([0, .7, .9]), scale: h.R(.85, 1.4), relief: .36, palMode: 0 }, { mat: 'Matte paper', name: 'Glyphs' }),
+        layer('gradient', { gType: 1, scale: 1.2, invert: 1, ox: h.R(-.4, .4), oy: h.R(-.1, .3), opacity: h.R(.5, .85), palMode: 0 }, { blend: 4, palette: 1, name: 'Torchlight' })], fx: { vig: .45, grain: .08 } };
+    } },
+    beadedCollar: { name: 'Beaded Collar', make(h) {
+      const pal = h.pick([Color.fromHexList('Faience', '0a1024,123f86,1f9aa3,c0442c,e9b23f,ffe9a8'), Color.fromHexList('Carnelian', '160807,7a1f16,d0562f,1f6d6a,e0a83a,ffe6b0'), Color.fromHexList('Malachite', '05140f,0d4d3b,2f9c77,7a2f5a,dfb04a,fff0c2'), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('relief', { reMode: 2, reDense: h.R(.75, 1.25), reDepth: 1, scale: h.R(.85, 1.4), ox: h.R(-.35, .35), oy: h.R(-.1, .15), relief: .45, coat: .5, envRef: .35, palMode: 0 }, { mat: 'Ceramic glaze', name: 'Beads' })], fx: { vig: .35, grain: .05, bloom: .15 } };
+    } },
+    dragonScales: { name: 'Dragon Scales', make(h) {
+      const pal = h.pick([PAL('Emerald City'), PAL('Blood Moon'), PAL('Nightshade'), PAL('Copper Patina'), PAL('Gold Leaf'), PAL('Midnight Aurora'), h.pal('deep')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('scales', { scMode: 1, scKeel: h.R(.5, 1), scVar: h.R(.5, 1), scFlow: h.R(.6, 1.6), scale: h.R(.75, 1.5), rot: h.R(-50, 50), relief: .5, irid: h.pick([0, 0, .3]), palMode: 0 }, { mat: h.pick(['Glossy plastic', 'Satin', 'Pearlescent paint']), name: 'Scales' })], fx: { vig: .45, grain: .06, bloom: .12 } };
+    } },
+    serpentSkin: { name: 'Serpent Skin', make(h) {
+      const pal = h.pick([Color.fromHexList('Viper', '0b0f0a,2f3d1f,6d7a34,b7a95a,f0e6b2'), Color.fromHexList('Coral snake', '0c0808,45100e,b3321f,e8a13a,fbeec0'), Color.fromHexList('Sidewinder', '20140c,5a3d26,9c7446,d1ad78,f6e6c4'), PAL('Oil Slick'), h.pal('deep')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('scales', { scMode: 2, scKeel: h.R(.2, .6), scVar: h.R(.4, .9), scFlow: h.R(.8, 1.8), scale: h.R(.45, .9), rot: h.R(-60, 60), relief: .42, palMode: 0 }, { mat: 'Satin', name: 'Skin' })], fx: { vig: .4, grain: .06 } };
+    } },
+    fishScales: { name: 'Fish Scales', make(h) {
+      const pal = h.pick([PAL('Lagoon'), PAL('Opal'), PAL('Coral Reef'), PAL('Ocean Depth'), PAL('Rose Gold'), h.pal('pastel')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('scales', { scMode: 0, scKeel: 0, scVar: h.R(.4, 1), scFlow: h.R(.3, 1.4), scale: h.R(.85, 1.7), rot: h.pick([0, 90, h.R(-60, 60)]), relief: .4, irid: h.R(.2, .6), palMode: 0 }, { mat: 'Pearl', name: 'Scales' })], fx: { vig: .3, grain: .05, bloom: .12 } };
+    } },
+    crystalBurst: { name: 'Crystal Burst', make(h) {
+      const pal = h.pick([PAL('Emerald City'), PAL('Infrared'), PAL('Citrus Pop'), PAL('Aurora Borealis'), h.pal('vivid'), h.pal('vivid')]), dark = h.pal('deep');
+      return { palettes: [pal, dark], bg: '#07070c', layers: [layer('gradient', { gType: 1, scale: h.R(.9, 1.4), invert: 1, palScale: .5, palMode: 0 }, { palette: 1, name: 'Backdrop' }),
+        layer('crystal', { crMode: 2, crCount: 34, crGlow: .3, crWidth: h.R(.7, 1.1), opacity: .45, scale: 1.2, lit: .3, palMode: 0, drift: .4 }, { mat: 'Ceramic glaze', name: 'Splinters' }),
+        layer('crystal', { crMode: 0, crCount: h.I(24, 40), crWidth: h.R(.8, 1.3), crGlow: h.R(.4, .9), scale: h.R(.95, 1.6), ox: h.R(-.35, .35), oy: h.R(-.15, .15), relief: .3, lit: .45, emit: .15, palMode: 0 }, { mat: 'Ceramic glaze', name: 'Burst' })], fx: { bloom: h.R(.3, .55), bloomThr: .65, ca: h.R(0, .15), vig: .4, grain: .05 } };
+    } },
+    crystalCave: { name: 'Crystal Cave', make(h) {
+      const pal = h.pick([PAL('Midnight Aurora'), PAL('Dragonfruit'), PAL('Nightshade'), PAL('Lagoon'), PAL('Infrared'), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('gradient', { gType: 1, scale: h.R(.8, 1.2), invert: 1, palScale: .75, palMode: 0, gNoise: .25 }, { name: 'Glow' }),
+        layer('cavern', { cvLayers: 4, cvOpen: h.R(1, 1.25), cvSpike: h.R(.5, 1), cvVine: 0, cvGlow: h.R(.4, .8), palScale: .55, palMode: 0, relief: .2, lit: .3 }, { mat: 'Matte paper', name: 'Cave' }),
+        layer('crystal', { crMode: 1, crCount: h.I(24, 40), crWidth: h.R(.8, 1.3), crGlow: h.R(.4, .9), crCeil: h.R(.15, .45), relief: .25, lit: .4, emit: .2, palOff: .12, palMode: 0 }, { mat: 'Ceramic glaze', name: 'Crystals' }),
+        layer('stars', { stDensity: .2, stSize: .8, stGlow: 1, stFlare: .1, stLayers: 2, palOff: .5, palScale: .5, palMode: 0, drift: .3 }, { blend: 8, name: 'Dust' })], fx: { bloom: h.R(.4, .7), bloomThr: .6, vig: .45, grain: .06 } };
+    } },
+    shipRigging: { name: "Ship's Rigging", make(h) {
+      const sky = h.pick([PAL('Sunset Boulevard'), PAL('Desert Dusk'), PAL('Nordic Dawn'), PAL('Lagoon'), PAL('Ember'), PAL('Citrus Pop')]), rope = h.pick([Color.fromHexList('Tarred', '0b0807,2a1c14,5a3f2a,8d6a47'), Color.fromHexList('Hemp', '1f140c,5f4327,a47d4e,e0c08c')]);
+      return { palettes: [sky, rope], bg: palHex(sky, .4), layers: [layer('gradient', { gType: 0, palMode: 0, invert: h.I(0, 1), palScale: .9, gNoise: .15 }, { name: 'Sky' }),
+        layer('gradient', { gType: 1, opacity: .9, mask: 1, maskSize: h.R(.05, .12), maskFeather: h.R(.35, .6), maskX: h.R(-.5, .5), maskY: h.R(-.25, .1) }, { blend: 2, solid: '#ffe7b8', name: 'Sun' }),
+        layer('noise', { nWarp: .5, nOct: 5, nContrast: 2.2, scale: 1.1, stretch: 1.4, opacity: .38, cut: 1, cutLevel: .58, cutSoft: .22 }, { blend: 2, solid: '#fff0dc', name: 'Clouds' }),
+        layer('rope', { rpMode: 1, rpThick: h.R(.85, 1.3), rpSlack: h.R(.5, 1.2), scale: h.R(.9, 1.35), rot: h.R(-14, 14), ox: h.R(-.15, .15), relief: .35, lit: .7, palMode: 0 }, { palette: 1, mat: 'Matte paper', name: 'Rigging' })], fx: { bloom: .25, bloomThr: .75, vig: .3, grain: .09 } };
+    } },
+    cargoNet: { name: 'Cargo Net', make(h) {
+      const back = h.pick([PAL('Ocean Depth'), PAL('Terracotta'), PAL('Cobalt & Clay'), h.pal('deep')]), rope = h.pick([Color.fromHexList('Hemp', '1f140c,6b4c2c,b38b58,ecd2a0'), Color.fromHexList('Signal orange', '2a0c04,a8380c,f07a26,ffd09a'), Color.fromHexList('Sea green', '04201e,0f5f58,3aa595,c9f2de')]);
+      return { palettes: [back, rope], bg: palHex(back, 0), layers: [layer('wood', { palMode: 0, palScale: .6, relief: .25, rot: h.pick([0, 90]) }, { mat: 'Matte paper', name: 'Planks' }),
+        layer('rope', { rpMode: 0, rpThick: h.R(.9, 1.6), rpSlack: h.R(.4, 1.3), scale: h.R(.8, 1.5), rot: h.R(-12, 12), relief: .45, palMode: 0, shOp: .55, shDist: .022, shBlur: .022 }, { palette: 1, mat: 'Matte paper', name: 'Net' })], fx: { vig: .35, grain: .07 } };
+    } },
+    ropeCoil: { name: 'Rope Coil', make(h) {
+      const pal = h.pick([Color.fromHexList('Hemp', '1f140c,6b4c2c,b38b58,ecd2a0'), Color.fromHexList('Manila', '2b1c0e,8a6433,d0a765,fbe8bd'), PAL('Indigo Dye'), PAL('Rose Gold'), PAL('Moss & Stone')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('rope', { rpMode: 2, rpThick: h.R(.9, 1.7), rpTwist: h.R(.8, 1.2), rpSlack: h.R(.4, 1.2), scale: h.R(.8, 1.3), relief: .45, palMode: 0 }, { mat: 'Matte paper', name: 'Coil' })], fx: { vig: .4, grain: .07 } };
+    } },
+    paintDrips: { name: 'Paint Drips', make(h) {
+      const pal = h.pick([PAL('Citrus Pop'), PAL('Candy Shop'), PAL('Neon Tokyo'), PAL('Retro Print'), PAL('Coral Reef'), h.pal('vivid'), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('paint', { paMode: 0, paCount: h.I(4, 7), paFlow: h.R(.7, 1.3), scale: h.R(.95, 1.25), relief: .24, coat: .7, envRef: .2, palMode: 0, shOp: .25, shDist: .012, shBlur: .02 }, { mat: 'Glossy plastic', name: 'Drips' })], fx: { vig: .2, grain: .05, bloom: .1 } };
+    } },
+    paintSplatter: { name: 'Paint Splatter', make(h) {
+      const pal = h.pick([PAL('Neon Tokyo'), PAL('Citrus Pop'), PAL('Dragonfruit'), PAL('Electric Lime'), h.pal('vivid'), h.pal('vivid')]), light = h.chance(.45);
+      return { palettes: [pal], bg: light ? '#f4f0e6' : '#101014', layers: [layer('concrete', { ccMode: 0, ccPanel: 0, ccPits: .2, relief: .15, lit: .5 }, { mat: 'Matte paper', solid: light ? '#f4f0e6' : '#17171c', name: 'Wall' }),
+        layer('paint', { paMode: 1, paFlow: h.R(.9, 1.5), paRough: h.R(.6, 1.3), scale: h.R(.8, 1.4), relief: .35, coat: .6, envRef: .2, palMode: 0 }, { mat: 'Glossy plastic', name: 'Splatter' })], fx: { vig: .2, grain: .07 } };
+    } },
+    dryBrush: { name: 'Dry Brush', make(h) {
+      const pal = h.pick([PAL('Vaporwave'), PAL('Peach Sorbet'), PAL('Lagoon'), PAL('Terracotta'), PAL('Risograph'), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 1), layers: [layer('noise', { nOct: 5, scale: 1.1, palOff: .72, palScale: .25, palMode: 0, relief: .15, lit: .6 }, { mat: 'Matte paper', name: 'Ground' }),
+        layer('paint', { paMode: 2, paCount: h.I(5, 8), paFlow: h.R(.9, 1.5), paRough: h.R(.6, 1.2), paAngle: h.R(-50, 50), scale: h.R(.95, 1.4), relief: .4, micro: 0, palMode: 0 }, { mat: 'Satin', name: 'Strokes' })], fx: { vig: .2, grain: .08 } };
+    } },
+    paintedPalms: { name: 'Painted Palms', make(h) {
+      const pal = h.pick([PAL('Synthwave'), PAL('Sunset Boulevard'), PAL('Vaporwave'), PAL('Coral Reef'), PAL('Infrared'), h.pal('vivid')]), dark = Color.fromHexList('Palms', palHex(pal, 0).slice(1) + ',' + palHex(pal, .22).slice(1) + ',' + palHex(pal, .5).slice(1));
+      const sx = h.R(-.35, .35);
+      return { palettes: [pal, dark], bg: palHex(pal, .4), layers: [layer('gradient', { gType: 0, palMode: 0, invert: 1, palOff: .18, palScale: .82, gNoise: .12 }, { name: 'Sky' }),
+        layer('paint', { paMode: 2, paCount: h.I(3, 5), paFlow: 1.5, paRough: 1.1, paAngle: h.R(-8, 8), opacity: .55, palOff: .35, palScale: .6, palMode: 0 }, { name: 'Brushed clouds' }),
+        layer('gradient', { gType: 1, scale: h.R(.55, .75), cut: 1, cutLevel: .5, cutInv: 1, ox: sx, oy: h.R(-.02, .12) }, { solid: palHex(pal, .95), name: 'Sun' }),
+        layer('paint', { paMode: 3, paCount: h.I(4, 7), paRough: h.R(.6, 1.3), scale: h.R(.95, 1.25), oy: h.R(-.06, .02), palMode: 0, drift: .4 }, { palette: 1, name: 'Palms' })], fx: { bloom: .2, bloomThr: .8, vig: .2, grain: .12 } };
+    } },
+    techLabels: { name: 'Tech Labels', make(h) {
+      const pal = h.pick([Color.fromHexList('Hazard', '0b0b0c,f2a900,f2a900,f6f3ea'), Color.fromHexList('Lab red', '0c0a0b,c9213a,e2566a,f7f1ee'), Color.fromHexList('Terminal', '05100b,1f7a4a,4fd08a,ecfff2'), Color.fromHexList('Blueprint', '071030,2f5fd0,7fa6f5,f2f6ff'), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('label', { laMode: 0, laDense: h.R(.75, 1.3), laWear: h.R(0, .5), rot: h.pick([0, 0, 90, h.R(-15, 15)]), relief: .15, palMode: 0 }, { mat: 'Matte paper', name: 'Labels' })], fx: { vig: .2, grain: .08 } };
+    } },
+    warningTape: { name: 'Warning Tape', make(h) {
+      const pal = h.pick([Color.fromHexList('Caution', '101010,b88200,ffc400'), Color.fromHexList('Caution', '101010,b88200,ffc400'), Color.fromHexList('Danger', '160506,c21f26,f7f1ec'), Color.fromHexList('Hot pink', '12060f,a01460,ff5fb0'), Color.fromHexList('Lab green', '05120a,1c7a3e,a8f04a')]), wall = h.pick([PAL('Graphite'), PAL('Carbon'), h.pal('deep')]);
+      return { palettes: [wall, pal], bg: palHex(wall, .2), layers: [layer('concrete', { ccMode: h.I(0, 2), ccStain: .8, ccPanel: 1, relief: .25, palScale: .7, palMode: 0 }, { mat: 'Matte paper', name: 'Wall' }),
+        layer('label', { laMode: 1, laDense: h.R(.6, 1.2), laWear: h.R(.1, .6), scale: h.R(.9, 1.4), rot: h.R(-20, 20), relief: .2, palMode: 0, shOp: .5, shDist: .012, shBlur: .02 }, { palette: 1, mat: 'Satin', name: 'Tape' })], fx: { vig: .35, grain: .08 } };
+    } },
+    barcodes: { name: 'Barcodes', make(h) {
+      const pal = h.pick([Color.fromHexList('Receipt', '0d0d0f,0d0d0f,c2293a,f7f5ef'), Color.fromHexList('Inverse', 'f4f4f0,f4f4f0,ff4f3a,0d0d10'), Color.fromHexList('Violet', '1a0b3a,1a0b3a,e0407f,efe8ff'), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 1), layers: [layer('label', { laMode: 2, laCut: 1, laDense: h.R(.6, 1.3), laWear: h.R(0, .45), rot: h.pick([0, 0, 90, h.R(-30, 30)]), palMode: 0 }, { name: 'Bars' })], fx: { vig: .15, grain: .08 } };
+    } },
+    puffyStars: { name: 'Puffy Stars', make(h) {
+      const pal = h.pick([Color.fromHexList('Butter', '4a2606,c9780d,ffb81f,ffe07a,fffbe6'), PAL('Candy Shop'), PAL('Peach Sorbet'), PAL('Dragonfruit'), PAL('Seafoam'), h.pal('vivid')]), sky = h.pick([PAL('Deep Space'), PAL('Lavender Haze'), PAL('Indigo Dye'), PAL('Cotton Candy'), h.pal('deep')]);
+      return { palettes: [sky, pal], bg: palHex(sky, .2), layers: [layer('gradient', { gType: h.I(0, 1), palMode: 0, palScale: .7 }, { name: 'Sky' }),
+        layer('puffy', { puMode: 0, puShape: h.pick([0, 0, 0, 1, 2, 3]), puFill: h.R(.5, .85), puRound: h.R(.8, 1.4), puLine: h.pick([0, 0, 0, .7]), puShine: h.R(.4, .9), scale: h.R(.8, 1.4), rot: h.R(-20, 20), relief: .4, palMode: 0, shOp: .4, shDist: .022, shBlur: .035, drift: .4 }, { palette: 1, mat: h.pick(['Glossy plastic', 'Satin', 'Ceramic glaze']), name: 'Stars' })], fx: { vig: .25, grain: .05, bloom: .15 } };
+    } },
+    cometTrails: { name: 'Comet Trails', make(h) {
+      const pal = h.pick([PAL('Vaporwave'), PAL('Citrus Pop'), PAL('Coral Reef'), PAL('Neon Tokyo'), h.pal('vivid'), h.pal('vivid')]), sky = h.pick([PAL('Deep Space'), PAL('Midnight Aurora'), PAL('Nightshade'), h.pal('deep')]);
+      return { palettes: [sky, pal], bg: palHex(sky, 0), layers: [layer('gradient', { gType: 0, palMode: 0, palScale: .55, gNoise: .2 }, { name: 'Sky' }),
+        layer('stars', { stDensity: .35, stSize: .7, stGlow: .6, stLayers: 3, palMode: 0, palOff: .6, palScale: .4 }, { blend: 8, name: 'Far stars' }),
+        layer('puffy', { puMode: 1, puShape: h.pick([0, 0, 1, 3]), puFill: h.R(.35, .8), puRound: h.R(.7, 1.3), puShine: .5, scale: h.R(.95, 1.25), rot: h.pick([0, 0, h.R(-35, 35)]), relief: .3, lit: .5, palMode: 0, emit: .1, drift: .5 }, { palette: 1, mat: 'Satin', name: 'Comets' })], fx: { vig: .25, grain: .07, bloom: h.R(.2, .4), bloomThr: .7 } };
+    } },
+    deepCavern: { name: 'Deep Cavern', make(h) {
+      const pal = h.pick([Color.fromHexList('Toxic dusk', '07060f,1e1838,4a3a72,7f9a4a,e8f08a'), PAL('Forest Mist'), PAL('Nightshade'), PAL('Lagoon'), PAL('Ember'), PAL('Plum Wine'), h.pal('night')]);
+      return { palettes: [pal], bg: palHex(pal, .9), layers: [layer('gradient', { gType: 1, scale: h.R(.7, 1.1), invert: 1, palOff: .35, palScale: .65, palMode: 0, gNoise: .3 }, { name: 'Light beyond' }),
+        layer('cavern', { cvLayers: h.I(5, 7), cvOpen: h.R(.85, 1.15), cvSpike: h.R(.6, 1.4), cvVine: h.R(.2, .8), cvGlow: h.R(.5, .95), palMode: 0, relief: .22, lit: .35, drift: .3, scale: h.R(.95, 1.2) }, { mat: 'Matte paper', name: 'Cavern' }),
+        layer('stars', { stDensity: .22, stSize: .8, stGlow: 1.1, stFlare: 0, stLayers: 2, palOff: .55, palScale: .45, palMode: 0, drift: .3 }, { blend: 8, name: 'Spores' })], fx: { bloom: h.R(.35, .6), bloomThr: .65, vig: .35, grain: .08 } };
+    } },
+    popPanels: { name: 'Pop Panels', make(h) {
+      const pal = h.pick([PAL('Risograph'), PAL('Citrus Pop'), PAL('Dragonfruit'), PAL('Bauhaus'), h.pal('vivid'), h.pal('vivid')]), a = h.R(.35, .6), b = h.R(.7, .95), r = h.R(-24, 24), c = i => palHex(pal, i);
+      return { palettes: [pal], bg: c(b), layers: [layer('gradient', { gType: 0, rot: r, palMode: 0, palOff: a - .1, palScale: .35 }, { name: 'Flat colour' }),
+        layer('stripes', { lnMode: 2, lnDuty: h.R(.4, .65), scale: h.R(.16, .26), rot: 45, lnVar: 0, lnCut: 1, opacity: .8, mask: 2, maskSize: .7, maskFeather: 1, maskRot: r }, { solid: c(b), name: 'Halftone dots' }),
+        layer('rays', { ryMode: 0, ryCount: h.I(10, 18), ryCut: 1, ryVar: 0, opacity: .85, ox: h.R(-.5, .5), oy: h.R(-.35, .35), cut: 0, mask: 3, maskSize: h.R(.18, .3), maskFeather: 0, maskRot: r }, { solid: c(.98), name: 'Burst panel' }),
+        layer('shapes', { sShape: h.pick([0, 5, 8, 6]), sSize: 1.1, sSizeVar: .4, sSoft: 0, sLayers: 2, sDepth: 0, sFill: .35, sAlphaVar: 0, sCoh: 0, sRotVar: .3, scale: h.R(.6, .95), palMode: 0, shOp: 1, shDist: .022, shBlur: 0, shAng: -45 }, { name: 'Cut-outs' })], fx: { vig: 0, grain: .1 } };
     } }
   };
 

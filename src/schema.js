@@ -238,6 +238,24 @@ const TYPES = {
     ps('ccMode', 'Finish', ['Smooth cast', 'Board-formed', 'Weathered'], 0), pf('ccStain', 'Staining', 0, 1.5, .7), pf('ccPits', 'Air holes', 0, 1, .4), pf('ccCrack', 'Cracks', 0, 1, .5, { show: p => p.ccMode == 2 }), pb('ccPanel', 'Panel joints', 1)] },
   molten: { name: 'Molten', desc: 'Lava, glowing coals, patterned steel and sparks', params: [
     ps('moMode', 'Type', ['Lava', 'Coals', 'Pattern-welded steel', 'Sparks'], 0), pf('moHeat', 'Heat', 0, 1, .55, { r: [.35, .85] }), pf('moScale', 'Detail', .3, 4, 1, { log: true, r: [.7, 1.5] })] },
+  ink: { name: 'Cartoon Ink', desc: 'Wobbly hand-inked outlines, stripes, noir shadows and marker doodles', params: [
+    ps('ikMode', 'Drawing', ['Patches', 'Stripes', 'Noir', 'Doodles'], 0), pf('ikLine', 'Line weight', .2, 3, 1, { log: true, r: [.75, 1.4] }), pf('ikWobble', 'Wobble', 0, 2.5, 1, { r: [.6, 1.5] }), pf('ikFill', 'Pattern / detail', 0, 1, .6, { r: [.4, .9] }), pb('ikCut', 'Transparent paper', 0, { show: p => p.ikMode == 3 })] },
+  relief: { name: 'Carved Relief', desc: 'Chiselled scrolls, invented glyph walls and beaded collars', params: [
+    ps('reMode', 'Carving', ['Scrollwork', 'Glyph wall', 'Beaded collar'], 0), pf('reDense', 'Density', .4, 2, 1, { log: true, r: [.75, 1.3] }), pf('reDepth', 'Depth', 0, 1.5, 1, { r: [.7, 1.2] }), pf('reWear', 'Weathering', 0, 1.5, .6, { r: [.3, 1], show: p => p.reMode < 2 }), pf('reTint', 'Paint in the glyphs', 0, 1, .5, { show: p => p.reMode == 1 }), pf('reGlow', 'Glowing inlay', 0, 1, 0, { show: p => p.reMode < 2 })] },
+  scales: { name: 'Scales', desc: 'Overlapping fish, dragon and serpent scales', params: [
+    ps('scMode', 'Type', ['Fish', 'Dragon', 'Serpent'], 1), pf('scKeel', 'Centre ridge', 0, 1, .6), pf('scVar', 'Colour variation', 0, 1.5, .7, { r: [.3, 1] }), pf('scFlow', 'Body curve', 0, 2, 1, { r: [.4, 1.5] })] },
+  crystal: { name: 'Crystals', desc: 'Bursting shards, crystal growths and floating splinters', alpha: true, params: [
+    ps('crMode', 'Growth', ['Burst', 'Cluster', 'Scattered'], 0), pi('crCount', 'Crystals', 5, 48, 26, { r: [16, 40] }), pf('crWidth', 'Thickness', .3, 2.5, 1, { log: true, r: [.75, 1.35] }), pf('crGlow', 'Edge glow', 0, 1.2, .7, { r: [.3, 1] }), pf('crCeil', 'From the ceiling', 0, 1, .35, { show: p => p.crMode == 1 })] },
+  rope: { name: 'Rope', desc: 'Nets, ship rigging and coiled rope', alpha: true, params: [
+    ps('rpMode', 'Arrangement', ['Net', 'Rigging', 'Coil'], 0), pf('rpThick', 'Thickness', .3, 3, 1, { log: true, r: [.75, 1.4] }), pf('rpTwist', 'Twist', .3, 2.5, 1, { r: [.8, 1.3] }), pf('rpSlack', 'Slack', 0, 2, .8, { r: [.4, 1.3] })] },
+  paint: { name: 'Paint', desc: 'Drips, splatter, dry-brush strokes and painted palms', alpha: true, params: [
+    ps('paMode', 'Mark', ['Drips', 'Splatter', 'Dry brush', 'Palms'], 0), pi('paCount', 'Layers / strokes', 1, 8, 5, { r: [3, 7] }), pf('paFlow', 'Length / amount', .1, 2, 1, { r: [.6, 1.3], show: p => p.paMode < 3 }), pf('paRough', 'Roughness', 0, 2, .8, { r: [.4, 1.2] }), pf('paAngle', 'Brush angle', -90, 90, -12, { deg: true, unit: '°', show: p => p.paMode == 2 })] },
+  label: { name: 'Tech Labels', desc: 'Warning tape, barcodes and packaging graphics with invented lettering', alpha: true, params: [
+    ps('laMode', 'Layout', ['Label sheet', 'Warning tape', 'Barcodes'], 0), pf('laDense', 'Density', .3, 2.5, 1, { log: true, r: [.7, 1.3] }), pf('laWear', 'Wear', 0, 1, .25), pb('laCut', 'Transparent gaps', 0, { show: p => p.laMode != 1 })] },
+  puffy: { name: 'Puffy Stars', desc: 'Inflated stars, sparkles and hearts, scattered or streaking by', alpha: true, params: [
+    ps('puMode', 'Motion', ['Scattered', 'Comets'], 0), ps('puShape', 'Shape', ['Star', 'Sparkle', 'Heart', 'Mixed'], 0), pf('puFill', 'Density', 0, 1, .65, { r: [.4, .85] }), pf('puRound', 'Puffiness', 0, 2, 1, { r: [.6, 1.4] }), pf('puLine', 'Outline', 0, 2, 0, { r: [0, 1] }), pf('puShine', 'Shine', 0, 1, .6)] },
+  cavern: { name: 'Cavern', desc: 'Layered cave mouths with spikes, vines and light beyond', alpha: true, params: [
+    pi('cvLayers', 'Depth layers', 1, 8, 6, { r: [4, 7] }), pf('cvOpen', 'Opening', .3, 1.6, 1, { r: [.8, 1.2] }), pf('cvSpike', 'Spikes', 0, 2, 1, { r: [.5, 1.4] }), pf('cvVine', 'Vines', 0, 1, .5), pf('cvGlow', 'Rim light', 0, 1.5, .7, { r: [.4, 1] })] },
   graph: { name: 'Node Graph', desc: 'Your own generator, wired from source, math and domain nodes', graph: true, params: [] }
 };
 for (const t in TYPES) {
