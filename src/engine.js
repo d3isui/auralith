@@ -155,7 +155,9 @@ class Engine {
     const fx = doc.fx; let pad = 0;
     if (fx.ca > 0) pad = Math.max(pad, fx.ca * .012 * fullH * Math.max(fullW / fullH, 1) + 2);
     if (fx.sharpen > 0) pad = Math.max(pad, 2);
-    for (const L of doc.layers) if (L.visible && L.p.trans > 0 && L.p.lit > 0) pad = Math.max(pad, (L.p.refract * 2.2 + (L.p.frost || 0)) * fullH + 2);
+    let glass = 0; /* stacked glass refracts what the glass below already bent, so the reach adds up */
+    for (const L of doc.layers) if (L.visible && L.p.trans > 0 && L.p.lit > 0) glass += (L.p.refract * 2.2 + (L.p.frost || 0)) * fullH + 2;
+    pad = Math.max(pad, glass);
     return Math.max(ss > 1 ? 1 : 0, Math.min(Math.ceil(pad), Math.floor(1024 / ss)));
   }
   postUniforms(P, doc) {

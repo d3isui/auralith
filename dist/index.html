@@ -700,6 +700,7 @@ G gen(vec2 p){
   else if(t==2)v=atan(q.x,-q.y)/TAU+.5;
   else if(t==3)v=abs(q.x)+abs(q.y);
   else if(t==4)v=abs(q.y)*2.;
+  else if(t==6){vec2 u=q*1.25;u.x=abs(u.x);u.y+=.5;float d=u.y+u.x>1.?length(u-vec2(.25,.75))-.35355:sqrt(min(dot(u-vec2(0.,1.),u-vec2(0.,1.)),dot(u-.5*max(u.x+u.y,0.),u-.5*max(u.x+u.y,0.))))*sign(u.x-u.y);v=.45+d*.9;}
   else{
     float ws=0.,vs=0.;int n=int(p_gPoints+.5);
     n=min(n,12);for(int i=0;i<n;i++){float fi=float(i);
@@ -709,7 +710,7 @@ G gen(vec2 p){
       ws+=w;vs+=w*fract(fi*.6180339+gSd.z*.013);}
     v=clamp((vs/ws-.5)*1.5+.5,0.,1.);
   }
-  if(p_gSteps>=2.){float s=floor(p_gSteps);v=min(floor(clamp(v,0.,1.)*s),s-1.)/(s-1.);}
+  if(p_gSteps>=2.){float s=floor(p_gSteps);float t=clamp(v,0.,1.)*s;float w=clamp(fwidth(t)*1.2,1e-4,.5);float i=floor(t);v=min(i+smoothstep(1.-w,1.,t-i)*step(i,s-1.5),s-1.)/(s-1.);}
   return G(v,clamp(v,0.,1.),1.,1.);
 }`;
 
@@ -907,6 +908,11 @@ float shapeD(vec2 q,float r,int s){
   if(s==5)return sdStar(q,r,.45);
   if(s==6)return min(sdBox(q,vec2(r,r*.28)),sdBox(q,vec2(r*.28,r)));
   if(s==7)return sdBox(q,vec2(r,r*.06*(1.+p_sRing*4.)))-r*.02;
+  if(s==9){vec2 u=q/r;u.y+=.12;float d=smin(length((u-vec2(0.,-.18))/vec2(1.12,.92))-.40,min(length(u-vec2(-.26,-.40)),length(u-vec2(.26,-.40)))-.21,.16);
+    u.x=abs(u.x);d=min(d,length(rot(-.18)*(u-vec2(.235,.62))/vec2(.82,1.15))*.92-.215);d=min(d,length(rot(-.5)*(u-vec2(.62,.22))/vec2(.80,1.12))*.92-.19);return d*r;}
+  if(s==10){vec2 u=q/(r*1.05);u.x=abs(u.x);u.y+=.55;u*=.86;float d=u.y+u.x>1.?length(u-vec2(.25,.75))-.35355:sqrt(min(dot(u-vec2(0.,1.),u-vec2(0.,1.)),dot(u-.5*max(u.x+u.y,0.),u-.5*max(u.x+u.y,0.))))*sign(u.x-u.y);return d*r*1.2;}
+  if(s==11)return max(length(q)-r*.92,r*.80-length(q-vec2(.46,.20)*r));
+  if(s==12){vec2 u=q/r;float d=smin(length(u-vec2(-.12,.16))-.44,length(u-vec2(.40,.02))-.33,.10);d=smin(d,length(u-vec2(-.58,-.06))-.28,.10);d=smin(d,sdBox(u-vec2(-.02,-.21),vec2(.62,.02))-.13,.06);return d*r;}
   return (abs(q.x)+abs(q.y))*.7071-r*.7;
 }
 G gen(vec2 p){
@@ -1195,6 +1201,528 @@ void main(){
   o=vec4(vec3(v),1.);
 }`;
 
+/* ==== glsl-gens2.js ==== */
+/* Auralith — second generator set: dither, polygon, veins, carpet, transit, cans, windows, textile. */
+GLSL.GEN.dither = `
+float dB2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}
+float dB4(vec2 a){return dB2(.5*a)*.25+dB2(a);}
+float dB8(vec2 a){return dB4(.5*a)*.25+dB2(a);}
+float dField(vec2 c){
+  int f=int(p_dField+.5);float v;
+  if(f==0)v=c.y+.5+gnd(c*1.3*p_dFScale+gSd.xy+gZ*.1).x*.12;
+  else if(f==1)v=1.-length(c)*1.25/p_dFScale;
+  else if(f==2)v=fbm(vec3(c*1.7*p_dFScale,gZ*.3)+gSd,4.,2.,.5,0)*1.7-.35;
+  else if(f==3){float w=sin((c.y+gnd(vec2(c.x*1.4*p_dFScale+gSd.x,gSd.y+gZ*.2)).x*.28)*14.*p_dFScale-gZ);v=.5+.5*w*.8+c.y*.35;}
+  else{float R=.34*p_dFScale;vec2 q=c/R;float d=dot(q,q);float bg=.10+.22*smoothstep(-.6,.6,c.y);
+    if(d<1.){vec3 n=vec3(q,sqrt(1.-d));v=max(dot(n,normalize(vec3(-.55,.6,.55))),0.)*1.05+.03+gnd(vec2(n.x*1.2,n.y*5.)+gSd.xy).x*.08;}
+    else{v=bg+.16*exp(-(sqrt(d)-1.)*5.);}}
+  return clamp((v-.5)*p_dContrast+.5+p_dBias,0.,1.);
+}
+G gen(vec2 p){
+  float n=max(p_dCells,4.);vec2 x=p*n;vec2 id=floor(x);vec2 f=abs(fract(x)-.5);
+  float val=dField((id+.5)/n);int m=int(p_dMatrix+.5);float th;vec2 w=mod(id,8.);
+  if(m==0)th=dB2(w)+.125;else if(m==1)th=dB4(w)+.03125;else if(m==2)th=dB8(w)+.0078;
+  else if(m==3)th=fract(52.9829189*fract(dot(mod(id,512.),vec2(.06711056,.00583715))));
+  else{vec2 c=mod(id+vec2(0.,mod(floor(id.x/6.),2.)*3.),6.)-2.5;th=clamp(1.-dot(c,c)/13.,0.01,.99);}
+  float L=max(floor(p_dLevels+.5),2.)-1.;
+  float v=clamp(floor(val*L+th),0.,L)/L;
+  float aa=clamp((gPx*1.2+gSoft)*n,1e-4,.5);float g=.5-p_dGap*.5;
+  float px=p_dGap>0.?1.-smoothstep(g-aa,g+aa,p_dRound>.5?length(fract(x)-.5):max(f.x,f.y)):1.;
+  return G(v,v*.6+px*.4,p_dCut>.5?px*step(.5/L,v):1.,p_dCut>.5?1.:mix(.12,1.,px));
+}`;
+
+GLSL.GEN.polygon = `
+float pgD(vec2 q,float r,float n){float s=TAU/n;float a=mod(atan(q.x,q.y)+s*.5,s)-s*.5;return length(q)*cos(a)-r*cos(PI/n);}
+G gen(vec2 p){
+  int m=int(p_gyMode+.5);float n=max(floor(p_gySides+.5),3.);int N=clamp(int(p_gyRings+.5),2,60);float fn=float(N);
+  float aa=gPx*1.3+gSoft;float tw=p_gyTwist+gZ*.03;float phase=gSd.x;
+  if(m==0){
+    /* every polygon is inscribed in the last, so the corners trace spirals */
+    float s=TAU/n;float th=clamp(abs(tw),.004,s*.5);float sg=tw<0.?-1.:1.;float k=cos(PI/n)/cos(PI/n-th);
+    float r=1.9/cos(PI/n);float v=0.,h=0.,ed=0.;
+    for(int i=0;i<N;i++){float fi=float(i);float d=pgD(rot(sg*th*fi+phase)*p,r,n);
+      float c=1.-smoothstep(-aa,aa,d);if(c<=0.)break;
+      float t=fi/(fn-1.);float alt=mod(fi,2.);float vv=mix(t,alt,p_gyAlt);vv=mix(vv,h11(fi*3.7+gSd.y),p_gyVar);
+      v=mix(v,vv,c);h=mix(h,t*.6+.4*smoothstep(0.,.03,-d)*alt+.4*(1.-alt),c);
+      float lw=p_gyLine*.012;ed=mix(ed*(1.-c),1.,p_gyLine>0.?c*(1.-smoothstep(lw-aa,lw+aa,-d)):0.);
+      r*=k;}
+    return G(v,h,1.,1.-ed*.75);
+  }else if(m==1){
+    float r0=length(p);float a=atan(p.x,p.y);float lr=log(max(r0,1e-4));a+=tw*lr*2.;
+    float s=TAU/n;float b=mod(a+phase+s*.5,s)-s*.5;float pr=max(r0,1e-4)*cos(b)/cos(PI/n);
+    float x=log(pr)*fn*.28-gZ*.3;float i=floor(x),f=fract(x);float w=clamp(aa*fn*.28/pr,1e-4,.5);
+    float side=floor(mod((a+phase+s*.5)/s,n));
+    float hv=h21(vec2(i,gSd.y));float hw=h21(vec2(i+1.,gSd.y));
+    float va=mix(fract(i*.137+gSd.z*.1),mod(i,2.),p_gyAlt),vb=mix(fract((i+1.)*.137+gSd.z*.1),mod(i+1.,2.),p_gyAlt);
+    va=mix(va,hv,p_gyVar);vb=mix(vb,hw,p_gyVar);float e=smoothstep(1.-w*2.,1.,f);
+    float sh=.72+.28*cos(TAU*(side+.5)/n+1.);
+    float lw=p_gyLine*.09;float ln=p_gyLine>0.?1.-smoothstep(lw-w,lw+w,min(f,1.-f)):0.;
+    return G(mix(va,vb,e),f*(1.-e)+.2,1.,mix(1.,sh,.75)*(1.-ln*.75)*smoothstep(.0,.05,pr));
+  }
+  float par=1.,sum=0.,ln=0.;float R=.36+.25/fn;float off=p_gyTwist*.35+.12;
+  for(int i=0;i<N;i++){float a=TAU*float(i)/fn;vec2 q=p-off*vec2(cos(a),sin(a));float d=pgD(rot(-a)*q,R,n);float c=1.-smoothstep(-aa,aa,d);
+    par*=1.-2.*c;sum+=c;float lw=p_gyLine*.004;ln=max(ln,1.-smoothstep(lw-aa,lw+aa,abs(d)));}
+  float dens=sum/fn;float v=mix(dens,.5-.5*par,p_gyAlt);v=mix(v,fract(dens*3.),p_gyVar*.5);
+  return G(clamp(v,0.,1.),dens+(.5-.5*par)*.25,1.,1.-(p_gyLine>0.?ln*.75:0.));
+}`;
+
+GLSL.GEN.veins = `
+G gen(vec2 p){
+  int m=int(p_vnMode+.5);float aa=gPx*1.3+gSoft;float W=p_vnWidth;
+  vec2 wq=p*1.6+gSd.xy+gZ*.05;vec2 wv=vec2(gnd(wq).x+.4*gnd(wq*2.7+3.).x,gnd(wq+7.7).x+.4*gnd(wq*2.7+9.).x)*p_vnWarp;
+  float line=0.,h=0.,base=.3;int lv=clamp(int(p_vnLevels+.5),1,4);
+  if(m==0){
+    vec2 q=p+wv*.07;q.x+=.05*sin(q.y*2.+gSd.x);float ax=abs(q.x);float sd=q.x<0.?0.:.5;
+    float wm=.013*W*(1.-.35*clamp(q.y+.5,0.,1.));float mid=1.-smoothstep(wm-aa,wm+aa,ax);
+    float fr=3.2*p_vnDensity;float slope=.85;float t=(q.y-ax*slope+ax*ax*.42)*fr+sd+gSd.y;
+    float dt=length(vec2(slope-.84*ax,1.))*fr;float fi=floor(t);float ft=abs(fract(t)-.5);
+    float w2=.0065*W*max(.25,1.-ax*.8);float d2=(.5-ft)/dt;float sec=1.-smoothstep(w2-aa,w2+aa,d2);
+    line=max(mid,sec);h=max(exp(-ax*ax/(wm*wm*6.)),.75*exp(-d2*d2/(w2*w2*7.)));
+    if(lv>1){vec2 x=vec2(t*2.6,ax*fr*2.4+h11(fi+gSd.z)*3.)+gSd.zx;VR r=voro(x,.8);float s=fr*2.5;float d3=r.ed/s;float w3=.0024*W;float l3=1.-smoothstep(w3-aa,w3+aa,d3);line=max(line,l3*.62);h=max(h,.32*exp(-d3*d3/(w3*w3*9.)));
+      base+=(h21(r.id)-.5)*.10*p_vnVar;}
+    if(lv>2){float s=fr*8.;VR r=voro(q*s+gSd.yz,1.);float d4=r.ed/s;float w4=.0011*W;line=max(line,(1.-smoothstep(w4-aa,w4+aa,d4))*.34);h=max(h,.14*exp(-d4*d4/(w4*w4*9.)));}
+    base+=(ft-.25)*-.35*p_vnVar+gnd(p*1.3+gSd.yz).x*.16*p_vnVar;
+  }else if(m==1){
+    float s=1.5*p_vnDensity;vec2 q=p+wv*.32;
+    base=.18+.5*p_vnVar*fbm2(q*s*1.1+gSd.zx,5);
+    for(int L=0;L<lv;L++){float fl=float(L);vec3 n=gnd(rot(.6+fl*.9)*q*vec2(1.,1.7)*s+gSd.xy+fl*11.);float g=max(length(n.yz*vec2(1.,1.7))*s,.25*s);
+      float d=abs(n.x)/g;float amp=smoothstep(-.35,.45,gnd(q*s*.8+gSd.yz+fl*5.).x);float w=.007*W*(.15+amp)/(1.+fl*.7);
+      float l=(1.-smoothstep(w-aa,w+aa,d))*mix(.35,1.,amp)/(1.+fl*.25);line=max(line,l);line=max(line,.35*amp*exp(-d*d/(w*w*30.+1e-7))/(1.+fl*.6));h=max(h,l);s*=1.9;}
+  }else{
+    float s=2.6*p_vnDensity;vec2 q=p+wv*.16;VR r0=voro(q*s+gSd.xy,1.);base=.12+.4*p_vnVar*h21(r0.id)+.12*r0.f1;
+    for(int L=0;L<lv;L++){float fl=float(L);VR r;if(L==0)r=r0;else r=voro(q*s+gSd.xy+fl*9.3,1.);float d=r.ed/s;float am=.55+.45*gnd(q*3.+fl*4.+gSd.zy).x;float w=.011*W*am/(1.+fl*1.6);
+      float l=(1.-smoothstep(w-aa,w+aa,d))/(1.+fl*.45);line=max(line,l);h=max(h,exp(-d*d/(w*w*5.))/(1.+fl*.7));s*=2.3;}
+  }
+  float v=mix(clamp(base,0.,.7),mix(.72,1.,clamp(line,0.,1.)),clamp(line,0.,1.));
+  return G(clamp(v,0.,1.),p_vnSink>.5?1.-h:h,p_vnCut>.5?clamp(line,0.,1.):1.,1.);
+}`;
+
+GLSL.GEN.carpet = `
+float rgK;
+float rgI(float k){return mod(k*2.+floor(h11(k*1.7+gSd.x)*2.),rgK);}
+float rgField(vec2 c){vec2 t=c*4.;t.x+=.5*mod(floor(t.y),2.);vec2 id=floor(t);vec2 f=abs(fract(t)-.5);float d=f.x+f.y;float z=h21(id*vec2(0.,1.)+gSd.zx);
+  if(d<.13)return rgI(7.+floor(z*3.));if(d<.24)return rgI(2.);if(d<.34)return rgI(11.+floor(z*2.));if(max(f.x,f.y)>.455)return rgI(5.);return rgI(4.);}
+float rgPick(vec2 c){
+  int st=int(p_rgStyle+.5);c*=p_rgMotif;
+  if(st==0){vec2 q=abs(c);float t=q.x*.72+q.y;float u=q.x*.72-q.y;float z=abs(fract(u*4.)-.5);
+    float R=.62;if(t>R){if(t<R+.035)return rgI(1.);if(t<R+.075+z*.05)return rgI(3.);return rgField(c);}
+    float b=(R-t)*13.+z*1.3;float k=floor(b);vec2 g=vec2(fract(b)-.5,fract(u*8.)-.5);
+    if(mod(k,3.)>1.5&&abs(g.x)+abs(g.y)<.3)return rgI(k+21.);return rgI(k+2.);}
+  if(st==1){float rows=7.;float y=c.y*rows+gSd.y*3.;float r=floor(y);float fy=fract(y);float ty=floor(h11(r*2.3+gSd.z)*5.);float w=abs(fy-.5)*2.;
+    float fr=3.+floor(h11(r+gSd.x)*3.)*1.5;float u=abs(fract(c.x*fr)-.5)*2.;
+    if(w>.9)return rgI(r*3.+1.);
+    if(ty<1.)return fract((u*.5+fy)*2.)<.5?rgI(r*3.+2.):rgI(r*3.+3.);
+    if(ty<2.){float d=u+w;return d<.35?rgI(r*3.+4.):d<.62?rgI(r*3.+2.):d<.92?rgI(r*3.+5.):rgI(r*3.+3.);}
+    if(ty<3.)return u<fy?rgI(r*3.+2.):rgI(r*3.+5.);
+    if(ty<4.){float d=max(u,w);return d<.3?rgI(r*3.+4.):(u<.3||w<.22)?rgI(r*3.+2.):d<.72?rgI(r*3.+5.):rgI(r*3.+3.);}
+    return rgI(r*3.+floor(fy*5.));}
+  if(st==2)return rgField(c*.8);
+  return floor(clamp(.5+.75*gnd(c*2.3+gSd.xy).x+.2*gnd(c*7.+gSd.yz).x,0.,.999)*rgK);
+}
+G gen(vec2 p){
+  rgK=max(floor(p_rgColors+.5),2.);float n=max(p_rgKnots,10.);bool shag=int(p_rgStyle+.5)==3;
+  vec2 pp=p;if(shag){float s=n*.11;vec2 w=vec2(gnd(p*s+gSd.xy).x,gnd(p*s+gSd.yz).x);pp+=w*.9/n*(1.+p_rgPile);}
+  vec2 x=pp*n*vec2(1.,1.12);x.x+=.5*mod(floor(x.y),2.);vec2 id=floor(x);vec2 f=fract(x)-.5;
+  vec2 c=(id+.5);c.x-=.5*mod(id.y,2.);c/=n*vec2(1.,1.12);
+  float hs=h21(id+gSd.xy);float ci=rgPick(c);
+  float wear=smoothstep(.15,.75,gnd(p*1.1+gSd.zy).x)*p_rgWear;
+  float v=(ci+.5)/rgK+(hs-.5)*.10*p_rgVar+gnd(vec2(p.x*.7,p.y*26.)+gSd.yx).x*.05*p_rgVar;
+  v=mix(v,.55+(hs-.5)*.2,wear*.55);
+  vec2 lean=(h22(id+gSd.zx)-.5)*.5;float k=clamp(1.-dot(f-lean*.4,f-lean*.4)*3.2,0.,1.);
+  float fibre=shag?.5+.5*gnd(vec2(dot(f,vec2(cos(hs*TAU),sin(hs*TAU)))*7.,hs*40.)).x:1.;
+  float fade=smoothstep(.75,.2,(gPx+gSoft)*n);
+  float occ=mix(1.,mix(.35,1.08,k)*mix(1.,.65+.5*fibre,shag?1.:0.),p_rgPile*fade);
+  return G(clamp(v,0.,1.),(k*fade+.5*(1.-fade))*.35*p_rgPile+mod(ci,2.)*.12+gnd(p*3.+gSd.xy).x*.15,1.,occ);
+}`;
+
+GLSL.GEN.transit = `
+float trL(float k,float i){float b=(h21(vec2(i*3.1+1.7,gSd.x))-.5)*6.4;return floor(b+(h21(vec2(k*1.9+5.,i*7.3+gSd.y))-.5)*p_trWander*2.8+.5);}
+float trM(float x,float k){return x<=-k?0.:x>=k?x:(x+k)*(x+k)/(4.*k);}
+float trC(float x,float a){float k=clamp(p_trRound*.35,.01,min(.46,max(a*.5,.02)));return a-trM(a-trM(x,k),k);}
+G gen(vec2 p){
+  int N=clamp(int(p_trLines+.5),1,14);G g=G(0.,0.,0.,1.);float U=6.;float aa=(gPx*1.3+gSoft)*U;float w=p_trWidth*.085;float C=4.;
+  float stV=0.,stA=0.,stH=0.,inA=0.;
+  for(int i=0;i<N;i++){float fi=float(i);float o=mod(fi,3.);
+    vec2 q=p*U;if(o>1.5)q=rot(.7853982)*q;else if(o>.5)q=vec2(q.y,-q.x);
+    float lane=(mod(floor(fi/3.),3.)-1.)*w*2.5;
+    float X=q.x+h11(fi*4.7+gSd.z)*C;float k=floor(X/C);float u=X-k*C;
+    float a=trL(k,fi),b=trL(k+1.,fi);float dl=abs(b-a);float sg=b<a?-1.:1.;float x0=u-(C-dl)*.5;
+    float ry=trC(x0,dl);float ry2=trC(x0+.02,dl);float sl=(ry2-ry)/.02;
+    float d=(q.y-(a+sg*ry+lane))/sqrt(1.+sl*sl);
+    float ad=abs(d);float cs=w*(1.+p_trCasing*1.6);
+    float c=1.-smoothstep(w-aa,w+aa,ad);float cc=1.-smoothstep(cs-aa,cs+aa,ad);
+    float v=.14+.72*fract(fi*.6180339+gSd.y*.01);
+    g.a*=1.-cc;stA*=1.-cc;inA*=1.-cc;g.v=mix(g.v,v,c);g.h=mix(g.h*(1.-cc),sqrt(max(1.-ad*ad/(w*w),0.)),c);g.a=max(g.a,c);
+    float sp=C*.25;float sx=X/sp;float si=floor(sx+.5);
+    for(int j=-1;j<=1;j++){float s=si+float(j);float ks=floor(s*sp/C+1e-3);float us=s*sp-ks*C;float hh=h21(vec2(s,fi+gSd.x));if(hh>p_trStops)continue;
+      float a1=trL(ks,fi),b1=trL(ks+1.,fi);float d1=abs(b1-a1);float yy=a1+(b1<a1?-1.:1.)*trC(us-(C-d1)*.5,d1)+lane;
+      vec2 sq=vec2(X-s*sp,q.y-yy);bool big=hh<p_trStops*.3;float R=w*(big?2.05:1.45);float ds=length(sq)-R;
+      float so=1.-smoothstep(-aa,aa,ds);float sn=1.-smoothstep(-aa,aa,ds+w*(big?.72:.55));
+      stA=max(stA*(1.-so),so);inA=mix(inA*(1.-so),1.,sn);g.v=mix(g.v,big?0.:v*.0,so);}
+  }
+  g.v=mix(g.v,1.,inA);g.h=max(g.h,stA*1.1);g.a=max(g.a,stA);
+  return g;
+}`;
+
+GLSL.GEN.cans = `
+vec4 cnHex(vec2 p){const vec2 s=vec2(1.,1.7320508);vec4 hC=floor(vec4(p,p-vec2(.5,1.))/s.xyxy)+.5;vec4 h=vec4(p-hC.xy*s,p-(hC.zw+.5)*s);return dot(h.xy,h.xy)<dot(h.zw,h.zw)?vec4(h.xy,hC.xy):vec4(h.zw,hC.zw+.5);}
+float cnR(float x,float c,float w){x=(x-c)/w;return exp(-x*x);}
+G gen(vec2 p){
+  int m=int(p_cnMode+.5);
+  if(m==0){
+    float S=3.4;float aa=(gPx*1.3+gSoft)*S;vec4 hx=cnHex(p*S+floor(gSd.xy)*vec2(1.,1.7320508));vec2 f=hx.xy;vec2 id=hx.zw;float hid=h21(id+gSd.yz);
+    float d=length(f);float R=.488;float a=1.-smoothstep(R-aa,R+aa,d);
+    float nz=clamp(.5+.8*gnd(id*.37+gSd.zy).x,0.,1.);float v=mix(hid,nz,p_cnCoh);
+    float h=.35+.75*cnR(d,.452,.020)-.42*cnR(d,.408,.017)+.12*smoothstep(.40,.36,d);
+    float ang=(hid-.5)*TAU*p_cnTurn+.3;vec2 q=rot(ang)*f;
+    vec2 mq=(q+vec2(0.,.185))/vec2(1.,.82);float mo=length(mq);h-=.16*cnR(mo,.132,.010)+.05*smoothstep(.132,.10,mo);
+    h+=.10*cnR(length(q*vec2(1.,.93)),.315,.012);
+    float tb=sdBox(q-vec2(0.,.085),vec2(.052,.115))-.034;float ho=sdBox(q-vec2(0.,.150),vec2(.034,.026))-.020;float body=max(tb,-ho);
+    float tm=1.-smoothstep(-aa,aa,body);float sh=1.-smoothstep(-.012-aa,.034+aa,body);
+    float bev=smoothstep(0.,.02,-body);h=mix(h,.62+.22*bev-.12*cnR(length(q-vec2(0.,.01)),.045,.008),tm);
+    float rv=length(q-vec2(0.,.01))-.030;float rm=1.-smoothstep(-aa,aa,rv);h=mix(h,.95+.2*sqrt(clamp(-rv/.03,0.,1.)),rm);
+    v=mix(v*.75+.08,fract(v+.38),tm*(1.-rm)*p_cnTab);
+    float occ=(1.-.45*sh*(1.-tm))*(1.-.35*cnR(d,.408,.02));
+    return G(clamp(v,0.,1.),h,a,occ);
+  }
+  if(m==1){
+    float S=3.1;float aa=(gPx*1.3+gSoft)*S;vec2 x=p*S;float row=floor(x.y/1.86+.5);x.y-=row*1.86;x.x+=mod(row,2.)*.5*p_cnTurn+gSd.x;
+    float col=floor(x.x);float fx=x.x-col-.5;float y=x.y;vec2 id=vec2(col,row);float hid=h21(id+gSd.yz);float h2=h21(id*1.7+gSd.zx);
+    float ay=abs(y);float w=.455-.085*smoothstep(.64,.80,y)-.05*smoothstep(.70,.82,-y);float ins=min(w-abs(fx),.845-ay);
+    float a=smoothstep(-aa,aa,ins);float u=clamp(fx/w,-1.,1.);float cyl=sqrt(max(1.-u*u,0.));float th=asin(u)/1.5707963;
+    float nz=clamp(.5+.8*gnd(id*.41+gSd.zy).x,0.,1.);float v0=mix(hid,nz,p_cnCoh);float v1=fract(v0+.42);float v2=fract(v0+.71);
+    float v=v0;float ty=floor(h2*5.);float bw=.5/max(1.-u*u,.08);float A=aa*2.;
+    if(ty<1.)v=mix(v0,v1,smoothstep(-A,A,.17-abs(y+.05)));
+    else if(ty<2.){float d=length(vec2(th*.72,y-.02))-.25;v=mix(v0,v1,1.-smoothstep(-A,A,d));v=mix(v,v2,1.-smoothstep(-A,A,d+.11));}
+    else if(ty<3.)v=mix(v0,v1,smoothstep(-A,A,y-.12*sin(th*3.6+hid*9.)));
+    else if(ty<4.){float s=abs(fract((y+th*.55)*1.7)-.5);v=mix(v0,v1,smoothstep(.25-A*1.7,.25+A*1.7,s));}
+    else{float s=abs(fract(y*4.)-.5);v=mix(v0,v1,smoothstep(.25-A*4.,.25+A*4.,s)*smoothstep(.42+A,.42-A*.0,ay));}
+    float neck=smoothstep(.66,.68,y)+smoothstep(.72,.74,-y);v=mix(v,.88,clamp(neck,0.,1.));
+    float rim=cnR(y,.815,.014)+cnR(y,-.815,.014)+.5*cnR(y,.66,.01);
+    float occ=mix(.38,1.,pow(cyl,.55))*(1.-.35*cnR(y,.785,.016))+.55*cnR(u,-.45,.12)*p_cnTab*.6;
+    return G(clamp(v,0.,1.),cyl*1.6+rim*.10,a,occ);
+  }
+  float s=1.5,am=1.,h=0.;vec2 q=p+gSd.xy*.1+.06*vec2(gnd(p*2.+gSd.xy).x,gnd(p*2.+gSd.yz).x);vec2 idv=vec2(0.);
+  for(int L=0;L<4;L++){VR r=voro(rot(float(L)*1.1)*q*s*vec2(1.,1.+.8*p_cnTurn)+gSd.yz+float(L)*7.,1.);h+=am*r.ed*(.6+.8*h21(r.id+gSd.xy));if(L==0)idv=r.id;am*=.34;s*=2.1;}
+  float bnd=clamp(.5+.55*sin((p.y*2.+h*.35+gSd.x)*2.6)+.2*(h21(idv)-.5),0.,1.);
+  return G(mix(clamp(h*1.1,0.,1.),bnd,p_cnCoh),h*1.5,1.,1.);
+}`;
+
+GLSL.GEN.windows = `
+float wdBox(vec2 f,vec2 b,float aa){vec2 d=abs(f)-b;return smoothstep(aa,-aa*0.-aa*.999-1e-5,max(d.x,d.y));}
+G gen(vec2 p){
+  int m=int(p_wdMode+.5);
+  if(m==0){
+    vec2 S=vec2(7.,5.2);vec2 x=p*S+floor(gSd.xy);vec2 id=floor(x);vec2 f=fract(x)-.5;float aa=(gPx*1.3+gSoft)*7.;
+    float h0=h21(id+gSd.yz),h1=h21(id*1.3+gSd.zx),h2=h21(id*2.1+gSd.xz);float g=.5-p_wdGap*.5;
+    vec2 b=vec2(g*.86,g);float win=1.-smoothstep(-aa,aa,max(abs(f.x)-b.x,abs(f.y)-b.y));
+    float lit=step(h0,p_wdLit+.25*gnd(id*.21+gSd.xy).x*p_wdVar);
+    float v=lit>.5?.62+.36*h1+(.5-abs(f.x))*.06:.10+.12*h1+(f.y+.5)*.10;
+    float bl=b.y-(.25+1.4*h2)*b.y;float cu=step(.45,h2)*smoothstep(-aa,aa,f.y-bl)*p_wdCurtain;v=mix(v,lit>.5?v-.20:v+.07,cu);
+    float slat=cu*(.5+.5*sin(f.y*150.))*smoothstep(.35,.1,aa*24.);
+    float ty=floor(h21(vec2(floor(gSd.z),3.))*3.);float mw=p_wdFrame*.03;
+    float mu=1.-smoothstep(mw-aa,mw+aa,abs(f.x));if(ty<1.)mu=max(mu,1.-smoothstep(mw-aa,mw+aa,abs(f.y-.12)));else if(ty<2.)mu=max(mu,1.-smoothstep(mw-aa,mw+aa,abs(f.y)));
+    mu*=step(1e-4,p_wdFrame);float fr=1.-smoothstep(mw*1.6-aa,mw*1.6+aa,min(b.x-abs(f.x),b.y-abs(f.y)));fr*=step(1e-4,p_wdFrame);
+    float glass=win*(1.-max(mu,fr));float sill=(1.-smoothstep(.02,.02+aa*2.,abs(f.y+b.y+.02)))*step(abs(f.x),b.x+.04);
+    float wall=.02+.05*h21(floor(x*vec2(1.,1.)*0.)+1.)+.03*gnd(p*2.).x;
+    return G(clamp(mix(mix(wall,.16,max(win,sill)),v,glass),0.,1.),mix(.5+.25*max(fr,mu)*win+.3*sill,.12,glass),1.,1.-.18*slat);
+  }
+  if(m==1){
+    int N=clamp(int(p_wdLayers+.5),1,5);G g=G(0.,0.,0.,1.);float fn=max(float(N)-1.,1.);
+    for(int L=0;L<N;L++){float t=N==1?1.:float(L)/fn;float W=mix(9.5,4.6,t);float X=p.x*W+gSd.x*3.+float(L)*17.3+gZ*.05*(1.+t);float id=floor(X);float f=X-id;
+      float hb=h21(vec2(id,float(L)+gSd.y));float hc=h21(vec2(id*1.7+3.,float(L)+gSd.z));float ins=L==0?0.:.06*hc;float top=mix(.20,-.22,t)+(hb-.5)*.62*p_wdVar+.04;
+      float aax=(gPx*1.3+gSoft)*W,aay=gPx*1.3+gSoft;
+      float step2=hc>.55?.09*(hc-.4):0.;float cx=abs(f-.5);float tp=cx>.27?top-step2:top;
+      float inb=smoothstep(-aax,aax,.5-ins-cx+aax)*smoothstep(-aay,aay,tp-p.y);
+      float ant=hc>.8?(1.-smoothstep(.004*W-aax,.004*W+aax,cx))*smoothstep(-aay,aay,top+.09*hc-p.y):0.;inb=max(inb,ant);
+      if(inb<=0.)continue;
+      float nw=floor(4.+hc*4.);float cw=1./(W*nw);vec2 wx=vec2((f-.5)*nw+.5*mod(nw,2.)*0.,(top-p.y-.02)/(cw*1.45));vec2 wi=floor(wx),wf=fract(wx)-.5;float aw=(gPx*1.3+gSoft)/cw;
+      float gg=.5-p_wdGap*.5;float wm=smoothstep(-aw,aw,min(gg*.8-abs(wf.x),gg*.78-abs(wf.y)))*step(0.,wi.y)*step(cx,.5-ins-.03)*step(p.y,tp-.015);
+      float hw=h21(wi+vec2(id*7.,float(L)*13.)+gSd.xy);float flr=h21(vec2(wi.y,id+float(L)*3.)+gSd.zx);
+      float lit=step(hw,p_wdLit*(.35+1.1*step(.7,flr)+.4*hb));float bv=mix(.30,.03,t)+.03*hb;
+      float v=mix(bv,lit>.5?.60+.38*h21(wi+id+gSd.yz):bv+.045,wm*(1.-ant));
+      g.v=mix(g.v,v,inb);g.h=mix(g.h,t*.5+wm*.05,inb);g.a=max(g.a,inb);}
+    return g;
+  }
+  vec2 q=p;q.x+=q.y*.42+.1;q.y+=q.x*.16;q=rot(-.06)*q;float pan=gnd(gSd.xy).x;
+  float blur=(.006+.05*p_wdCurtain*clamp(.55-p.y,0.,1.))+gPx*1.5+gSoft;
+  vec2 hs=vec2(.36,.40);vec2 f=q/hs;float mask=smoothstep(-blur,blur,hs.x-abs(q.x))*smoothstep(-blur,blur,hs.y-abs(q.y));
+  float nx=2.+floor(h11(gSd.x)*2.),ny=3.+floor(h11(gSd.y)*2.);vec2 c=(f*.5+.5)*vec2(nx,ny);vec2 cf=abs(fract(c)-.5);vec2 cs=2.*hs/vec2(nx,ny);
+  float mw=.006+p_wdFrame*.012;float mu=min((.5-cf.x)*cs.x,(.5-cf.y)*cs.y);mask*=smoothstep(mw-blur,mw+blur,mu);
+  vec2 lq=rot(.5)*q*7.+gSd.yz+vec2(gZ*.12,gZ*.07);VR r=voro(lq*vec2(1.,.55),1.);float leaf=smoothstep(.10,.42,r.f1+.32*gnd(q*2.2+gSd.zx+gZ*.05).x+.12);
+  mask*=mix(1.,leaf,p_wdVar*.85);float glow=exp(-dot(q,q)*3.2)*.20;
+  float v=.10+.10*(p.y+.5)+glow+mask*(.58+.22*(p.y+.5));
+  return G(clamp(v,0.,1.),mask*.05+gnd(p*5.+gSd.xy).x*.03,1.,1.);
+}`;
+
+GLSL.GEN.textile = `
+float txS(float x,float w){float u=abs(fract(x+.25)-.5);w=clamp(w,1e-4,.25);return 1.-smoothstep(.25-w,.25+w,u);}
+float txT(float x,float w){float f=fract(x);float n=8.;float i=floor(f*n*2.);float a=h11(floor(i/2.)*0.+min(i,n*2.-1.-i)*3.1+floor(gSd.x)*1.7);float b=min(i,n*2.-1.-i);
+  return b<1.?1.:b>5.5?.12+.1*a:b<3.?.18+.12*a:floor(a*4.)/4.+.1;}
+G gen(vec2 p){
+  int m=int(p_txWeave+.5);vec2 x=p*5.;float aa=(gPx*1.3+gSoft)*5.;float N=max(floor(p_txThreads+.5),2.);
+  vec2 tx=x*N;float fade=smoothstep(.42,.12,aa*N);float tw=txS((tx.x+tx.y)*.25,aa*N*.35);tw=mix(.5,tw,fade);
+  float v=0.,h=0.,occ=1.;
+  if(m==0){vec2 y=x;float cx=txS(y.x*.5,aa*.5),cy=txS(y.y*.5,aa*.5);float w=txS(y.x+y.y,aa*1.42);v=mix(cy,cx,w);h=v*.25;}
+  else if(m==1){float cx=txS(x.x*.5,aa*.5),cy=txS(x.y*.5,aa*.5);v=(cx+cy)*.5;v=mix(v,mix(cx,cy,tw),.35*fade);h=.1*tw;}
+  else if(m==2){float a=txT(x.x*.32,aa),b=txT(x.y*.32,aa);v=mix(a,b,mix(.5,tw,.75));h=.1*tw;}
+  else if(m==3){float c=x.x*1.1;float id=floor(c);float f=c-id;float s=mod(id,2.)<1.?f:1.-f;float w=txS(x.y*1.6+s*1.5,aa*2.6);v=w;v=mix(v,.5,1.-smoothstep(0.,.03+aa*2.,min(f,1.-f)));h=w*.4;}
+  else if(m==4){vec2 q=x*vec2(.9,.55);vec2 r=vec2(q.x+q.y,q.x-q.y);vec2 id=floor(r);float A=aa*1.4;float cx=txS(r.x*.5,A*.5),cy=txS(r.y*.5,A*.5);float ck=cx*cy+(1.-cx)*(1.-cy);
+    float alt=txS(r.x*.25+.01,A*.25);v=mix(.16,mix(.52,.82,alt),ck);vec2 r2=r+.5;vec2 ln=abs(fract(r2)-.5);float lw=.018;float dl=min(ln.x,ln.y);float dash=ln.x<ln.y?r.y:r.x;
+    v=mix(v,1.,(1.-smoothstep(lw-A,lw+A,dl))*txS(dash*6.,A*6.));h=ck*.2;}
+  else{vec2 id=floor(x*1.6);vec2 f=fract(x*1.6)-.5;float ov=mod(id.x+id.y,2.);vec2 q=ov<.5?f:f.yx;float b=cos(q.x*2.6)*sqrt(max(1.-q.y*q.y*3.4,0.));
+    float st=.5+.5*cos(q.y*TAU*3.);v=mix(.25,.75,ov)+(h21(id+gSd.xy)-.5)*.3;h=b*1.2+st*.12;occ=mix(.35,1.,smoothstep(0.,.75,b));}
+  float th=.5+.5*mix(cos((tx.x)*TAU),cos((tx.y)*TAU),step(.5,tw));
+  float nu=gnd(vec2(tx.x*.9,p.y*3.)+gSd.xy).x*.5+gnd(vec2(p.x*3.,tx.y*.9)+gSd.yz).x*.5;
+  v=mix(p_txLow,1.,clamp(v,0.,1.))+(nu*.10*fade+gnd(p*1.4+gSd.zx).x*.22)*p_txVar;
+  occ*=mix(1.,mix(.62,1.06,th),p_txThread*fade);h+=p_txThread*fade*(.10*th+.08*tw)+nu*.03*fade;
+  return G(clamp(v,0.,1.),h,1.,occ);
+}`;
+
+/* ==== glsl-gens3.js ==== */
+/* Auralith — third generator set: wood, mesh, stitch, arcade, circuit, neural, bolt, elements. */
+GLSL.GEN.wood = `
+vec3 wdGrain(vec2 q,float s){
+  /* a slice through wobbly growth rings; q.x runs along the grain. returns value, height, pore */
+  float k=0.;vec2 c=vec2(q.x*.9+s*3.1,q.y*1.3+s*1.7);
+  if(p_woKnots>0.){vec2 kc=floor(c*vec2(.8,1.1));for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=kc+vec2(i,j);if(h21(g+s)>p_woKnots*.5)continue;vec2 o=(g+.25+.5*h22(g+s*1.3))/vec2(.8,1.1);vec2 d=(c-o)*vec2(1.,2.6);k+=exp(-dot(d,d)*22.);}}
+  float y=q.y*1.5+(h11(s*1.9)-.5)*1.1+gnd(vec2(q.x*.55+s,s*2.3)).x*.42*p_woFigure+gnd(vec2(q.x*2.1,q.y*1.4+s)).x*.05*p_woFigure+k*.35;
+  float z=.18+.5*h11(s*3.3)+gnd(vec2(q.x*.42+s*5.,7.)).x*.55*p_woFigure+k*.6;
+  float r=length(vec2(y,z))*p_woRings*22.+gnd(q*vec2(1.5,14.)+s).x*.10;
+  float w=clamp(fwidth(r)*.9+.02,.02,.5);float f=fract(r);float ring=f*f*(1.-smoothstep(1.-w,1.,f));ring=mix(ring,.33,smoothstep(.35,.9,w));
+  float fib=gnd(vec2(q.x*5.,q.y*190.)+s*9.).x*.6+gnd(vec2(q.x*13.,q.y*420.)+s*4.).x*.4;fib*=smoothstep(.45,.1,gPx*190.*.5);
+  float pn=gnd(vec2(q.x*9.,q.y*230.)+s*2.).x;float pore=smoothstep(.34,.5,pn)*smoothstep(.45,.1,gPx*110.);
+  float v=.72-ring*.52*p_woContrast+fib*.13*p_woFibre-pore*.18*p_woFibre-clamp(k,0.,1.)*.45;
+  return vec3(v,.4*(1.-ring)+fib*.12*p_woFibre-pore*.2*p_woFibre,pore);
+}
+G gen(vec2 p){
+  int m=int(p_woMode+.5);float aa=gPx*1.3+gSoft;float gap=p_woGap*.012;
+  if(m==0){vec3 g=wdGrain(p,gSd.x*.31+1.);return G(clamp(g.x,0.,1.),g.y,1.,1.);}
+  if(m==1){
+    float H=p_woPlank*.16;float r=floor(p.y/H+.5);float fy=p.y-r*H;float L=1.35;float X=p.x+h21(vec2(r,gSd.x))*L*3.;float c=floor(X/L);float fx=X-(c+.5)*L;
+    float s=h21(vec2(r*1.3,c*2.1)+gSd.yz)*17.;float d=min(H*.5-abs(fy),L*.5-abs(fx));vec3 g=wdGrain(vec2(fx,fy)+s,s);
+    float v=g.x+(fract(s*3.7)-.5)*.45*p_woTone;float e=smoothstep(gap*.5-aa,gap*.5+aa,d);
+    return G(clamp(v,0.,1.),g.y*.35+.8*smoothstep(0.,.012,d-gap*.5),1.,mix(.12,1.,e));}
+  if(m==2){
+    float W=p_woPlank*.34,H=p_woPlank*.13;float c=floor(p.x/W);float fx=p.x-(c+.5)*W;float sg=mod(c,2.)<1.?1.:-1.;float y=p.y-sg*fx;float r=floor(y/H);float fy=y-(r+.5)*H;
+    float s=h21(vec2(r*1.3,c*2.1)+gSd.yz)*17.;float d=min((H*.5-abs(fy))*.7071,W*.5-abs(fx));vec2 q=vec2(fx+sg*p.y,-sg*fx+p.y)*.7071;vec3 g=wdGrain(q+s,s);
+    float v=g.x+(fract(s*3.7)-.5)*.45*p_woTone+sg*.05*p_woTone;float e=smoothstep(gap*.5-aa,gap*.5+aa,d);
+    return G(clamp(v,0.,1.),g.y*.3+.7*smoothstep(0.,.010,d-gap*.5),1.,mix(.12,1.,e));}
+  vec2 q=p-(h22(gSd.xy)-.5)*vec2(.7,.35);float an=atan(q.y,q.x);float R=length(q);float n=gnd(vec2(cos(an),sin(an))*1.3+gSd.yz+R*.6).x*.16*p_woFigure+gnd(vec2(cos(an),sin(an))*4.+gSd.zx+R*2.).x*.035*p_woFigure;
+  float rr=R*(1.+n);float r=rr*p_woRings*24.+gnd(vec2(rr*9.,gSd.x)).x*1.6;float w=clamp(fwidth(rr*p_woRings*24.)*1.,.02,.5);float f=fract(r);float ring=f*f*(1.-smoothstep(1.-w,1.,f));ring=mix(ring,.33,smoothstep(.35,.9,w));
+  float a2=an*9.+gSd.x;float ci=floor(a2);float cf=a2-ci-.5+gnd(vec2(R*6.,ci)).x*.25;float cw=.05*step(h21(vec2(ci,gSd.y)),p_woKnots*.7)*smoothstep(.0,.12,R)*smoothstep(1.1,.2,R);float cd=abs(cf)*R/9.*3.;float cr=1.-smoothstep(cw*.12-aa,cw*.12+aa,cd);cr*=step(1e-4,cw);
+  float ray=gnd(vec2(an*46.,R*3.)).x*.07*p_woFibre;float v=.80-ring*.5*p_woContrast-R*.22+ray+gnd(q*70.).x*.05*p_woFibre;
+  return G(clamp(mix(v,.02,cr),0.,1.),.4*(1.-ring)-cr*.5,1.,1.);
+}`;
+
+GLSL.GEN.mesh = `
+G gen(vec2 p){
+  int m=int(p_meMode+.5);float S=8.;float aa=(gPx*1.3+gSoft)*S;float w=p_meWire*.13;vec2 x=p*S+floor(gSd.xy);
+  if(m==0){
+    vec2 id=floor(x),f=x-id-.5;float par=mod(id.x+id.y,2.)*2.-1.;
+    float dh=abs(f.y)/w,dv=abs(f.x)/w;float mh=1.-smoothstep(1.-aa/w,1.+aa/w,dh),mv=1.-smoothstep(1.-aa/w,1.+aa/w,dv);
+    float ch=cos(PI*f.x)*par,cv=-cos(PI*f.y)*par;float zh=sqrt(max(1.-dh*dh,0.))+ch*1.0,zv=sqrt(max(1.-dv*dv,0.))+cv*1.0;
+    float top=step(zh*mh-9.*(1.-step(.01,mh)),zv*mv-9.*(1.-step(.01,mv)));
+    float vh=h21(vec2(id.y,gSd.y)),vv=h21(vec2(id.x,gSd.z)+7.);float z=mix(zh,zv,top);float a=max(mh,mv);
+    float occ=.55+.45*smoothstep(-1.,1.2,z);
+    return G(clamp(.5+(mix(vh,vv,top)-.5)*p_meVar+.0,0.,1.),z*w*2.6,a,occ);}
+  if(m==1){
+    const vec2 s=vec2(1.,1.7320508);vec4 hC=floor(vec4(x,x-vec2(.5,1.))/s.xyxy)+.5;vec4 h=vec4(x-hC.xy*s,x-(hC.zw+.5)*s);bool b=dot(h.xy,h.xy)<dot(h.zw,h.zw);vec2 f=b?h.xy:h.zw;vec2 id=b?hC.xy:hC.zw+.5;
+    float R=.5-w*1.25;float d=length(f)-R;float a=smoothstep(-aa,aa,d);
+    return G(clamp(.5+gnd(p*1.6+gSd.xy).x*p_meVar*.9,0.,1.),smoothstep(0.,.10,d),a,1.);}
+  if(m==2){
+    vec2 q=x*vec2(.62,1.15);q.x+=.5*mod(floor(q.y),2.);vec2 r=vec2(q.x,x.y*1.15);vec2 u=vec2(x.x*.62,x.y*1.15);vec2 k=vec2(u.x+u.y,u.x-u.y);vec2 kf=abs(fract(k)-.5);float d=min(.5-kf.x,.5-kf.y);bool sd=(.5-kf.x)<(.5-kf.y);
+    float ww=w*1.05;float a=1.-smoothstep(ww-aa,ww+aa,d);float t=sd?fract(k.x+.5)-.5:fract(k.y+.5)-.5;
+    return G(clamp(.5+(sd?.10:-.10)*p_meVar*2.+gnd(p*1.6+gSd.xy).x*p_meVar*.5,0.,1.),(sd?1.:-1.)*t*1.6+1.-d/ww*.4,a,sd?1.:.72);}
+  if(m==3){
+    float b=0.,z0=-9.,v=.5;vec2 u=x*.72;float W=w*.62;float am=.5+W*.75;float a2=(gPx*1.3+gSoft)*S*.72;
+    for(int i=-1;i<=1;i++){float c=floor(u.x)+float(i);float par=mod(c,2.)*2.-1.;float ph=u.y;float tr=abs(fract(ph*.5)-.5)*4.-1.;float sg=fract(ph*.5)<.5?-1.:1.;
+      float rd=.16;float at=abs(tr);float xx=(at>1.-rd?sign(tr)*(1.-(1.-rd-at+rd)*0.-(at-(1.-rd))*(at-(1.-rd))*0.-(1.-at)):tr);xx=sign(tr)*min(at,1.-rd*.5+0.*at);xx=mix(tr,sign(tr)*(1.-rd*.5-(1.-at)*(1.-at)/(2.*rd)),step(1.-rd,at));
+      float sl=2.*sg*(at>1.-rd?(1.-at)/rd:1.)*am;float px=c+.5+par*xx*am;float d=abs(u.x-px)/sqrt(1.+sl*sl);
+      float z=sqrt(max(1.-d*d/(W*W),0.))+par*sin(ph*PI+.0)*1.2;float ms=1.-smoothstep(W-a2,W+a2,d);
+      if(ms>0.){float tk=step(z0,z);float vv=.5+(h21(vec2(c,gSd.y))-.5)*p_meVar;v=mix(v,mix(v,vv,ms),b<.01?1.:tk);if(b<.01)v=vv;z0=max(z0,mix(-9.,z,step(.02,ms)));b=max(b,ms);}}
+    return G(clamp(v,0.,1.),max(z0,-1.)*W*2.2,b,.6+.4*smoothstep(-1.,1.2,z0));}
+  if(m==4){
+    vec2 u=x*vec2(1.,1.18);float z0=-9.,b=0.,v=.5;float W=w*.8;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=floor(u)+vec2(i,j);float o=.5*mod(c.y,2.);vec2 q=u-c-vec2(.5+o-.25,.5);q.y/=1.05;float d=abs(length(q)-.60);float ms=1.-smoothstep(W-aa,W+aa,d);if(ms<=0.)continue;
+      float z=sqrt(max(1.-d*d/(W*W),0.))*.8+dot(q,vec2(0.,2.4))*(mod(c.y,2.)*2.-1.)+q.x*.9;if(z>z0){z0=z;v=mix(b>.0?v:.5,.5+(h21(c+gSd.xy)-.5)*p_meVar,ms);}b=max(b,ms);}
+    return G(clamp(v,0.,1.),max(z0,-2.)*W*1.5,b,.35+.65*smoothstep(-1.8,1.6,z0));}
+  float B=6.2;float ax=(gPx*1.3+gSoft)*B;float X=p.x*B+gSd.x;float c=floor(X);float f=X-c-.5;float hs=h21(vec2(c,gSd.y));float wb=.5-w*1.1;float top=.17+(hs-.5)*.03*p_meVar;float tip=(wb-abs(f))/B*1.25;
+  float cap=min(tip,.05);float yb=top+cap-p.y;float d=min((wb-abs(f))/B,yb*.8);float a2=gPx*1.3+gSoft;float board=smoothstep(-a2,a2,d);
+  float ry=min(abs(p.y-.02),abs(p.y+.34));float rail=1.-smoothstep(.035-a2,.035+a2,ry);float gr=gnd(vec2(X*7.,p.y*3.)+hs*9.).x*.5+gnd(vec2(X*19.,p.y*5.)+hs*5.).x*.5;
+  float v=mix(.42,.72,board)+(hs-.5)*.25*p_meVar+gr*.10;vec2 nl=vec2(f/B,min(abs(p.y-.02),abs(p.y+.34)));float nail=(1.-smoothstep(.004-a2,.004+a2,length(nl-vec2(0.,.0))))*board;v=mix(v,.1,nail*.7);
+  return G(clamp(v,0.,1.),board*.5+smoothstep(0.,.008,d)*.35+rail*.2+gr*.05,max(board,rail),board>.5?1.:mix(.55,.4,smoothstep(.02,.0,abs(abs(f)-wb)/B)));
+}`;
+
+GLSL.GEN.stitch = `
+float smMotif(vec2 id){
+  /* 8-way symmetric snowflake motifs between banded rows, like fair-isle charts */
+  float T=25.;vec2 t=floor(id/T+.5);vec2 q=abs(id-t*T);float tp=h21(t*vec2(0.,1.)+gSd.xy);
+  if(q.y>10.5)return .28+.44*step(.5,fract((id.x+floor(q.y))*.5))*step(q.y,11.5);
+  float a=max(q.x,q.y),b=min(q.x,q.y);if(a>9.5)return mod(id.x+id.y*3.,12.)<.5?.5:0.;
+  float f=h21(vec2(a,b)+floor(tp*9.)*3.7+gSd.yz);float ax=(b<.5||a-b<.5)?1.:0.;
+  return (f<p_smFill*.62+ax*.35&&a+b*.7<10.8)?.35+.6*h11(a*1.3+floor(tp*9.)+gSd.z):0.;
+}
+G gen(vec2 p){
+  int m=int(p_smMode+.5);float n=p_smCount;float aa=(gPx*1.3+gSoft)*n;float lo=p_smCloth;
+  if(m==0){
+    vec2 x=p*n+floor(gSd.xy*9.);vec2 id=floor(x),f=x-id-.5;float c=smMotif(id);
+    float wv=.5+.5*cos(f.x*TAU*3.)*cos(f.y*TAU*3.);float hole=(1.-smoothstep(.07,.13+aa,length(abs(f)-.5)));
+    float v=lo+(h21(id*3.1)-.5)*.03+(wv-.5)*.05,h=wv*.12,oc=mix(1.,.45,hole);
+    if(c>0.){vec2 r=vec2(f.x+f.y,f.x-f.y)*.7071;float W=.17;float d1=max(abs(r.y)/W,(abs(r.x)-.42)/.2),d2=max(abs(r.x)/W,(abs(r.y)-.42)/.2);
+      float A=aa/W;float m2=1.-smoothstep(1.-A,1.+A,d2),m1=1.-smoothstep(1.-A,1.+A,d1);float t1=.75+.25*cos((r.x*5.+r.y*3.)*TAU),t2=.75+.25*cos((r.y*5.-r.x*3.)*TAU);float jit=(h21(id+4.)-.5)*.06;
+      v=mix(v,c+jit,max(m1,m2));h=mix(h,.55+.5*sqrt(max(1.-d1*d1,0.)),m1);oc=mix(oc,t1*mix(1.,.72,m2*0.),m1);h=mix(h,1.+.5*sqrt(max(1.-d2*d2,0.)),m2);oc=mix(oc,t2,m2);oc*=1.-.35*m1*(1.-m2)*smoothstep(.30,.15,abs(r.x));}
+    return G(clamp(v,0.,1.),h,1.,oc);}
+  if(m==1){
+    vec2 x=p*n*vec2(.86,1.)+floor(gSd.xy*9.);float cx=floor(x.x);float u=x.x-cx-.5;float yy=x.y-abs(u)*1.15;float ry=floor(yy);float g=yy-ry-.5;vec2 id=vec2(cx,ry);float c=smMotif(id);
+    float lx=(abs(u)-.25)/.25;float body=max(1.-lx*lx,0.);float ed=max(1.-g*g*3.3,0.);float tw=.5+.5*cos((g*2.2+lx*.55*sign(1.))*TAU*1.5);float fz=gnd(vec2(x.x*7.,x.y*7.)).x;
+    float fade=smoothstep(.6,.2,aa);float h=sqrt(body)*ed;float v=(c>0.?c:lo)+(h21(id)-.5)*.05+fz*.05;
+    return G(clamp(v,0.,1.),h*1.2+tw*.10*fade,1.,mix(.72,mix(.16,1.05,pow(clamp(body*ed,0.,1.),.45))*mix(.86,1.,tw),fade));}
+  if(m==2){
+    float S=n*.075;float A=aa/n*S;vec2 x=p*S+gSd.xy;float d=9.,ph=0.;int k=int(p_smPat+.5);
+    if(k==0){for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=floor(x)+vec2(i,j)+.5;vec2 q=x-c;float r=length(q);float dd=abs(r-.7071);if(dd<d){d=dd;ph=atan(q.y,q.x)/TAU*20.;}}}
+    else if(k==1){float best=-1.;for(int j=2;j>=-1;j--){float row=floor(x.y*2.)+float(j)*-1.+1.;float ox=.5*mod(row,2.);float c=floor(x.x-ox)+.5+ox;vec2 q=x-vec2(c,row*.5-.5);float r=length(q);if(r<.5&&q.y>-.0){float rr=r*8.;float dd=abs(fract(rr)-.5)/8.;float ring=floor(rr);if(ring>=0.&&mod(ring,1.)<1.){if(row*-1.>best||best<0.){d=dd;ph=atan(q.y,q.x)/TAU*(6.+ring*6.);best=0.;}}}}}
+    else{vec2 q=x*.62;x*=.62;vec2 r=vec2(q.x+q.y,q.x-q.y);vec2 f=abs(fract(r)-.5);vec2 f2=abs(fract(r+.5)-.5);d=min(f.x,f.y)*.7071;ph=(f.x<f.y?r.y:r.x)*6.;d/=.62;}
+    float W=.026;float fp=fract(ph)-.5;float a=1.-smoothstep(W-A,W+A,d);float dash=smoothstep(.36,.28,abs(fp));float th=a*dash;float weave=gnd(p*vec2(n*3.,n*.4)).x*.5+gnd(p*vec2(n*.4,n*3.)).x*.5;
+    float pk=exp(-d*d*220.)*(1.-dash);float v=mix(lo+weave*.08+gnd(p*2.+gSd.xy).x*.06,.93+(h11(floor(ph))-.5)*.08,th);
+    return G(clamp(v,0.,1.),mix(weave*.10-pk*.25,.55+.35*sqrt(max(1.-d*d/(W*W),0.))*cos(fp*2.4),th),1.,mix(1.-.35*exp(-d*d*260.)*(1.-th),.88+.12*cos(ph*TAU*3.),th));}
+  float S=n*.085;float A=aa/n*S;vec2 x=p*S;vec2 r=vec2(x.x+x.y,x.x-x.y)*.85+gSd.xy;vec2 id=floor(r),f=r-id-.5;vec2 e=.5-abs(f);float d=min(e.x,e.y);float al=(e.x<e.y?r.y:r.x)*11.;
+  float pf=pow(clamp(e.x*e.y*4.,0.,1.),.42);float ds=abs(d-.045);float th=(1.-smoothstep(.011-A,.011+A,ds))*smoothstep(.34,.27,abs(fract(al)-.5));float wr=gnd(vec2(al*.6,d*9.)+id).x*exp(-d*9.);
+  float v=.18+.62*mix(h21(id+gSd.yz),.5+.7*gnd(id*.3+gSd.zy).x,.5);v=mix(v,1.,th*.8);float pr=gnd(p*vec2(n*2.5,n*.5)).x*.04;
+  return G(clamp(v+pr,0.,1.),pf*1.6+wr*.18+th*.08,1.,mix(.30,1.,smoothstep(0.,.05+A,d)));
+}`;
+
+GLSL.GEN.arcade = `
+float acW(vec2 c){return h21(c+gSd.xy);}
+G gen(vec2 p){
+  int m=int(p_acMode+.5);float n=p_acCells;float aa=(gPx*1.2+gSoft)*n;float g=.5-p_acGap*.5;
+  if(m==0){
+    float T=13.;vec2 x=p*n+floor(gSd.xy)*3.;float row=floor(x.y/T);x.x+=mod(row,2.)*floor(T*.5)*1.;vec2 t=vec2(floor(x.x/T),row);vec2 id=floor(x-t*T),f=abs(fract(x)-.5);float hs=h21(t+gSd.yz);vec2 s=id-vec2(1.,1.);
+    float on=0.,v=0.;if(hs<p_acFill&&s.x>=0.&&s.x<11.&&s.y>=0.&&s.y<10.){float mx=min(s.x,10.-s.x);float bias=.62-.05*abs(s.y-5.)-(5.-mx)*.045;float hh=h21(vec2(mx,s.y)+t*7.3+gSd.zx);on=step(hh,bias+(mx>3.5?.18:0.));
+      if(s.y==6.&&mx==3.)on=0.;if(s.y==6.&&(mx==2.||mx==4.))on=1.;if((s.y==5.||s.y==7.)&&mx==3.)on=1.;
+      v=.30+.55*h21(t*1.7+gSd.xz);float h2=h21(vec2(mx,s.y)*1.7+t*3.1);if(h2>.72)v=fract(v+.22);}
+    float b=1.-smoothstep(g-aa,g+aa,max(f.x,f.y));float a=on*b;return G(mix(.03,clamp(v+.10,0.,1.),a),a*.6+a*smoothstep(.0,.12,.5-max(f.x,f.y))*.3,p_acCut>.5?a:1.,1.);}
+  if(m==1){
+    float N=n*.13;vec2 x=p*N+floor(gSd.xy);float A=aa/n*N;float d=9.;vec2 c=floor(x);
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 k=c+vec2(i,j);vec2 a=k+1.;vec2 b=acW(k)<.5?k+vec2(1.,0.):k+vec2(0.,1.);vec2 pa=x-a,ba=b-a;float h=clamp(dot(pa,ba),0.,1.);d=min(d,length(pa-ba*h));}
+    float W=.13+.10*p_acGap;float ln=.030;float l=1.-smoothstep(ln-A,ln+A,abs(d-W));float in1=1.-smoothstep(W-A,W+A,d);vec2 f=x-c-.5;float hp=h21(c+gSd.yz);bool big=hp<.05;float R=big?.13:.045;float dt=(1.-smoothstep(R-A,R+A,length(f)))*step(hp,p_acFill+.0001)*step(W+.05,d);
+    float reg=.34+.30*clamp(.5+gnd(c*.09+gSd.zx).x,0.,1.);float v=mix(.02+.05*in1,reg,l);v=mix(v,big?1.:.90,dt);return G(clamp(v,0.,1.),max(l,dt),p_acCut>.5?max(l,dt):1.,1.);}
+  if(m==2){
+    float N=n*.2;vec2 x=p*N;float A=aa/n*N;vec2 id=floor(x),f=fract(x)-.5;VR r=voro((id+.5)*.52+gSd.xy,1.);float top=(p_acFill*1.7-.85)*N*.55+floor(gnd(vec2(id.x*.23+gSd.x,gSd.y)).x*N*.16+(h11(id.x+gSd.z)-.5)*3.);
+    float on=step(id.y,top);float fx=mod(id.x+floor(gSd.y),11.);vec2 fl=vec2(floor(id.x/5.),floor(id.y/7.));if(on<.5&&h21(fl+gSd.zx)<.42){vec2 q=id-fl*vec2(5.,7.)-vec2(1.,2.);float s=floor(h21(fl+gSd.xy)*4.);bool b=s<1.?(q.y==0.&&q.x>=0.&&q.x<3.)||(q.x==1.&&q.y==1.):s<2.?(q.x==0.&&q.y>=0.&&q.y<3.)||(q.x==1.&&q.y==0.):s<3.?(q.y==0.&&(q.x==0.||q.x==1.))||(q.y==1.&&(q.x==1.||q.x==2.)):q.x>=0.&&q.x<2.&&q.y>=0.&&q.y<2.;if(b){on=1.;r.id=fl*3.+50.;}}
+    float v=.24+.72*fract(h21(r.id+gSd.yz)*5.);float e=.5-max(abs(f.x),abs(f.y));float b=smoothstep(p_acGap*.25-A,p_acGap*.25+A,e);float inr=smoothstep(.13-A,.13+A,e);float hl=(f.y>abs(f.x)?.16:f.y<-abs(f.x)?-.16:(f.x<0.?.07:-.07))*(1.-inr);
+    float gd=.03+.05*(1.-smoothstep(.0,.04+A,e));float a=on*b;return G(clamp(mix(gd,v,a),0.,1.),on*smoothstep(0.,.14,e)*.8,p_acCut>.5?a:1.,mix(1.,1.+hl*2.2,a));}
+  vec2 id=floor(p*n);vec2 c=(id+.5)/n;vec2 f=abs(fract(p*n)-.5);float q=c.y+.5;float v=.52+.40*floor(q*7.)/7.;float hgt=0.;
+  vec2 sc=vec2((h11(gSd.x)-.5)*1.1,.17);float sd=length(c-sc);if(sd<.145)v=mod(id.y,5.)<1.&&c.y<sc.y?v:1.;
+  float cl=gnd(vec2(c.x*2.4+gSd.y-gZ*.05,floor(c.y*16.)*.61+gSd.z)).x;if(c.y>.22&&cl>.30)v=.98;
+  for(int L=0;L<4;L++){float fl=float(L);float y=.10-fl*.135+floor(n*(.13*(1.-fl*.1)*gnd(vec2(c.x*(1.1+fl*.55)+gSd.x+fl*7.+gZ*.03*fl,fl)).x+.03*gnd(vec2(c.x*5.+fl*3.,gSd.y)).x))/n;
+    float tb=vec2(floor(id.x/(5.+fl*2.))).x;float th=h11(tb*1.7+fl*9.+gSd.z);float w=5.+fl*2.;float tx=id.x-tb*w-floor(w*.5);float ty=(y+1e-4);float hh=(3.+fl*2.);
+    float yc=floor(y*n);float dy=id.y-yc;if(th<p_acFill*.75&&dy>=0.&&dy<hh*2.2){float tw=dy<hh*.5?0.:floor((hh*2.2-dy)*.36);if(abs(tx)<=min(tw,floor(w*.5)-.0))v=.30-fl*.075;}
+    if(dy<0.){float k=.40-fl*.105;if(dy>-2.5)k+=.10;else if(h21(id+fl*5.)<.10)k-=.035;v=k;hgt=fl*.1;}}
+  float px=1.-smoothstep(g-aa,g+aa,max(f.x,f.y));return G(clamp(v,0.,1.),hgt,1.,p_acGap>.001?mix(.55,1.,px):1.);
+}`;
+
+GLSL.GEN.circuit = `
+float ciS(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.));}
+vec4 ciL(vec2 x,float sd,float W,float A){
+  vec2 c=floor(x),f=x-c-.5;float D=p_ciDensity;float e=step(h21(c+sd),D),w=step(h21(c-vec2(1.,0.)+sd),D),n=step(h21(c*1.31+sd+5.),D),s=step(h21((c-vec2(0.,1.))*1.31+sd+5.),D);
+  float k=e+w+n+s;float d=9.;vec2 E=vec2(.5,0.),N=vec2(0.,.5);float pad=0.;
+  if(k<.5)return vec4(9.,0.,0.,0.);
+  if(k>1.5&&k<2.5){if(e*w>.5)d=ciS(f,-E,E);else if(n*s>.5)d=ciS(f,-N,N);else d=ciS(f,e>.5?E:-E,n>.5?N:-N);}
+  else{vec2 o=vec2(0.);if(e>.5)d=min(d,ciS(f,o,E));if(w>.5)d=min(d,ciS(f,o,-E));if(n>.5)d=min(d,ciS(f,o,N));if(s>.5)d=min(d,ciS(f,o,-N));pad=k<1.5?1.:step(h21(c+sd+9.),.5);}
+  return vec4(d,pad,length(f),h21(c+sd+3.));
+}
+G gen(vec2 p){
+  float S=p_ciScale*9.;vec2 x=p*S+floor(gSd.xy)*4.;float A=(gPx*1.3+gSoft)*S;float W=p_ciWidth*.075;
+  float v=.10+.05*gnd(p*2.+gSd.xy).x,h=0.;float ln=0.;
+  vec4 b=ciL(x*2.+17.,gSd.y+31.,W,A*2.);float w2=W*.85;float l2=1.-smoothstep(w2-A*2.,w2+A*2.,b.x);float p2=b.y*(1.-smoothstep(W*1.9-A*2.,W*1.9+A*2.,b.z));float o2=b.y*(1.-smoothstep(W*.8-A*2.,W*.8+A*2.,b.z));
+  float fine=max(l2,p2)*(1.-o2)*step(.001,p_ciFine)*p_ciFine;v=mix(v,.26,fine);h=fine*.35;
+  vec4 a=ciL(x,gSd.x+3.,W,A);float l=1.-smoothstep(W-A,W+A,a.x);float gp=1.-smoothstep(W*2.-A,W*2.+A,a.x);float pd=a.y*(1.-smoothstep(W*2.6-A,W*2.6+A,a.z));float ho=a.y*(1.-smoothstep(W*1.15-A,W*1.15+A,a.z));
+  v=mix(v,.10,gp*(1.-l)*.9);h=mix(h,0.,gp);float pul=.5+.5*sin(gZ*2.-gnd(x*.23+gSd.zx).x*9.);float tv=.60+.22*pul*p_ciGlow+.10*(gnd(x*.12+gSd.yz).x);float cu=max(l,pd);v=mix(v,mix(tv,.90,pd),cu);h=mix(h,.8,cu);v=mix(v,.03,ho);h=mix(h,.1,ho);
+  vec2 cc=floor(x/5.),cf=x-(cc+.5)*5.;float hc=h21(cc+gSd.zx);float oc=1.;
+  if(hc<p_ciChips){vec2 sz=vec2(1.05+floor(fract(hc*37.)*2.)*.5,1.05+floor(fract(hc*91.)*2.)*.5);float bd=sdBox(cf,sz)-.05;vec2 q=abs(cf);float pu=q.x-sz.x>q.y-sz.y?cf.y:cf.x;float side=max(q.x-sz.x,q.y-sz.y);float al=q.x-sz.x>q.y-sz.y?sz.y:sz.x;
+    float keep=1.-smoothstep(.42-A,.42+A,side);v=mix(v,.10,keep);h=mix(h,0.,keep);float pin=(1.-smoothstep(.30-A,.30+A,side))*(1.-smoothstep(.055-A,.055+A,abs(fract(pu*4.+.5)-.5)*.25))*step(abs(pu),al-.05);v=mix(v,.86,pin);h=mix(h,.5,pin);
+    float bm=1.-smoothstep(-A,A,bd);float core=1.-smoothstep(-A,A,sdBox(cf,sz*.55)-.03);v=mix(v,.035+core*.07,bm);h=mix(h,1.8+core*.25+smoothstep(0.,.08,-bd)*.3,bm);float dt=1.-smoothstep(.07-A,.07+A,length(cf-vec2(-sz.x,sz.y)*.8));v=mix(v,.45,dt*bm);
+    float tx=step(.4,h21(floor(cf*vec2(9.,4.5))+cc))*step(abs(cf.y),sz.y*.32)*step(abs(cf.x),sz.x*.42)*step(abs(fract(cf.y*4.5)-.5),.2);v=mix(v,.40,tx*bm*.6*smoothstep(.12,.03,A));oc=1.;}
+  return G(clamp(v,0.,1.),h,1.,oc);
+}`;
+
+GLSL.GEN.neural = `
+float nuS(vec2 p,vec2 a,vec2 b,out float t){vec2 pa=p-a,ba=b-a;t=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*t);}
+vec2 nuP(vec2 c,float L){vec2 h=h22(c+gSd.xy+L*13.);return c+.5+(h-.5)*.82+.07*vec2(sin(gZ+h.x*40.),cos(gZ*.8+h.y*40.));}
+G gen(vec2 p){
+  float I=0.,V=0.,H=0.;
+  if(p_nuMode<.5){
+    int nl=clamp(int(p_nuLayers+.5),1,3);
+    for(int L=0;L<nl;L++){float fl=float(L);float S=5.*pow(1.7,fl);vec2 x=p*S+fl*7.7+gSd.yz;float A=(gPx*1.3+gSoft)*S;float dim=1./(1.+fl*1.3);vec2 c=floor(x);vec2 nP[9];for(int i=0;i<9;i++)nP[i]=nuP(c+vec2(i%3-1,i/3-1),fl);
+      float w=.012*p_nuWire;for(int i=0;i<12;i++){int a=i<8?4:(i==8?1:i==9?1:i==10?7:7);int b=i<8?(i<4?i:i+1):(i==8?3:i==9?5:i==10?3:5);vec2 q=nP[a]-nP[b];float ln=length(q);float st=smoothstep(1.55,.55,ln);if(st<=0.)continue;float t;float d=nuS(x,nP[a],nP[b],t);
+        float hs=h21(floor(nP[a]*7.)+floor(nP[b]*7.));float pu=exp(-pow((fract(hs*7.+gZ*.25)-(nP[a].x<nP[b].x?t:1.-t))*9.,2.))*step(hs,.5)*p_nuPulse;float l=(1.-smoothstep(w-A,w+A,d))*st*(.55+pu)+pu*.5*exp(-d*d*900.);l*=dim;I=max(I,l);V=max(V,l*(.42+.35*pu));}
+      for(int i=0;i<9;i++){float hs=h21(c+vec2(i%3-1,i/3-1)+gSd.zx);float R=.075*p_nuNode*(.45+1.1*hs*hs);float d=length(x-nP[i]);float n=(1.-smoothstep(R-A,R+A,d));float gl=p_nuPulse*.35*exp(-d*d/(R*R*7.));float k=max(n,gl)*mix(1.,dim,.8);if(k>I*.8){V=mix(V,.62+.38*hs,clamp(n+gl,0.,1.));H=max(H,n*sqrt(max(1.-d*d/(R*R),0.)));}I=max(I,k);}}
+    return G(clamp(V,0.,1.),H,clamp(I,0.,1.),1.);}
+  float Cn=5.;float C=1.9/Cn;float X=p.x+.95+gSd.x*0.;float k=floor(X/C);float A=gPx*1.3+gSoft;float w=.0011*p_nuWire;
+  float na=4.+floor(h11(k*1.3+gSd.x)*5.),nb=4.+floor(h11((k+1.)*1.3+gSd.x)*5.);vec2 a0=vec2((k+.0)*C-.95,0.);
+  for(int i=0;i<9;i++){if(float(i)>=na)break;float ya=((float(i)+.5)/na-.5)*.92;for(int j=0;j<9;j++){if(float(j)>=nb)break;float yb=((float(j)+.5)/nb-.5)*.92;float hs=h21(vec2(float(i)*3.1+k*7.,float(j)*1.7)+gSd.yz);float wt=hs*hs*hs;float t;float d=nuS(p,vec2(a0.x,ya),vec2(a0.x+C,yb),t);
+    float pu=exp(-pow((fract(hs*9.+gZ*.3)-t)*7.,2.))*step(.55,hs)*p_nuPulse;float W=w*(.35+2.2*wt);float l=(1.-smoothstep(W-A,W+A,d))*(.12+.8*wt+pu*.6);l=max(l,pu*.4*exp(-d*d*30000.));V=mix(V,.25+.5*hs+.2*pu,step(I,l)*l);I=I+l*(1.-I);}}
+  for(int s=0;s<2;s++){float kk=k+float(s);float n=s==0?na:nb;float cx=kk*C-.95;float yi=floor((p.y/.92+.5)*n);yi=clamp(yi,0.,n-1.);float yy=((yi+.5)/n-.5)*.92;float hs=h21(vec2(kk,yi)+gSd.zx);float R=.017*p_nuNode;float d=length(p-vec2(cx,yy));float nd=1.-smoothstep(R-A,R+A,d);float co=1.-smoothstep(R*.72-A,R*.72+A,d);float gl=p_nuPulse*.45*hs*exp(-d*d/(R*R*4.));
+    I=max(I,max(nd,gl));V=mix(V,mix(.95,.15+.8*hs,co),nd);V=mix(V,.85,gl*(1.-nd));H=max(H,nd*sqrt(max(1.-d*d/(R*R),0.)));}
+  return G(clamp(V,0.,1.),H,clamp(I,0.,1.),1.);
+}`;
+
+GLSL.GEN.bolt = `
+float boX(float y,float s,int oc){float v=0.,a=1.,f=1.7;for(int i=0;i<7;i++){if(i>=oc)break;v+=a*gnd(vec2(y*f+s*3.7,s*1.9+floor(gZ*2.)*.37)).x;a*=.56;f*=2.15;}return v;}
+G gen(vec2 p){
+  int m=int(p_boMode+.5);float A=gPx*1.2+gSoft;float I=0.,co=0.;float J=p_boJag*.16;
+  if(m==0){
+    int B=clamp(int(p_boCount+.5),1,4);
+    for(int b=0;b<B;b++){float s=gSd.x+float(b)*5.31;float x0=B==1?(h11(s)-.5)*.5:((float(b)+.5)/float(B)-.5)*1.5+(h11(s)-.5)*.2;float my=x0+boX(p.y,s,7)*J;float e=.004;float sl=(x0+boX(p.y+e,s,7)*J-my)/e;float d=abs(p.x-my)/sqrt(1.+min(sl*sl,9.));
+      float w=.0030*p_boWidth;float c=1.-smoothstep(w-A,w+A,d);float g=p_boGlow*(.012/(d+.012)*.42+.05*exp(-d*7.));I=max(I,max(c,0.))+g*(1.-I);co=max(co,c);
+      int K=clamp(int(p_boBranch+.5),0,9);for(int k=0;k<K;k++){float fk=float(k);float h=h21(vec2(fk*1.7+1.,s));float y0=.46-(fk+.3+.5*h)/float(K)*.85;float t=y0-p.y;if(t<0.)continue;float len=.12+.34*h21(vec2(fk,s+3.));float q=t/len;if(q>1.)continue;float sg=h21(vec2(fk,s+9.))<.5?-1.:1.;
+        float base=x0+boX(y0,s,7)*J;float bs=s+fk*2.3+11.;float bx=base+sg*t*(.55+.9*h)+(boX(p.y,bs,6)-boX(y0,bs,6))*J*.8;float s2=(sg*-(.55+.9*h));float s3=(boX(p.y+e,bs,6)-boX(p.y,bs,6))*J*.8/e+s2;float bd=abs(p.x-bx)/sqrt(1.+min(s3*s3,9.));float bw=w*.55*(1.-q*.8);float bc=(1.-smoothstep(bw-A,bw+A,bd))*(1.-q*.7);float bg=p_boGlow*.006/(bd+.010)*.32*(1.-q)*smoothstep(0.,.03,t);
+        I=I+(max(bc,bg))*(1.-I);co=max(co,bc);}}
+    return G(clamp(mix(I*.85,1.,co*.9),0.,1.),co,clamp(I*1.1,0.,1.),1.);}
+  if(m==1){
+    float r=length(p),an=atan(p.y,p.x)/TAU;int N=clamp(int(p_boCount*4.+.5),3,16);float hu=0.;
+    for(int i=0;i<N;i++){float fi=float(i);float s=gSd.x+fi*3.71;float a0=(fi+.7*h11(s))/float(N);float path=a0+boX(r*1.4+.3,s,6)*p_boJag*.045+(h11(s+2.)-.5)*.10*r;float d=abs(fract(an-path+.5)-.5)*TAU*max(r,.02);float w=.0022*p_boWidth*(1.+.4*h11(s+4.));float end=smoothstep(.62+.35*h11(s+7.),.30,r);float c=(1.-smoothstep(w-A,w+A,d))*end;float g=p_boGlow*.007/(d+.009)*.45*end;I=I+max(c,g)*(1.-I);co=max(co,c);}
+    float k=p_boGlow*exp(-r*r*70.);I=I+k*(1.-I);return G(clamp(mix(I*.8,1.,max(co*.85,k)),0.,1.),co,clamp(I*1.1,0.,1.),1.);}
+  float bP=.72/max(p_boCount*.5,.5);float X=p.x+gSd.x;float hd=0.;float d=9.;float y0=0.;float px=0.;
+  for(int i=-4;i<=4;i++){float x=X+float(i)*.0022;float u=x/bP-floor(x/bP)-.5;float am=.75+.5*h11(floor(x/bP)+gSd.y);float y=.030*exp(-pow((u+.19)*22.,2.))-.045*exp(-pow((u+.050)*70.,2.))+.30*am*exp(-pow((u)*52.,2.))-.085*am*exp(-pow((u-.040)*60.,2.))+.055*exp(-pow((u-.21)*13.,2.))+gnd(vec2(x*28.,gSd.z)).x*.004*p_boJag;
+    if(i>-4){vec2 a=vec2(px,y0),b=vec2(x,y);vec2 pa=vec2(X,p.y)-a,ba=b-a;d=min(d,length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)));}px=x;y0=y;}
+  float w=.0034*p_boWidth;float c=1.-smoothstep(w-A,w+A,d);float g=p_boGlow*(.007/(d+.010)*.45);float sw=fract(p.x*.55+.5-gZ*.1);float tr=mix(1.,.35+.65*sw,.6);I=max(c,g)*tr;
+  return G(clamp(mix(I*.8,.96,c),0.,1.),c,clamp(I,0.,1.),1.);
+}`;
+
+GLSL.GEN.elements = `
+G gen(vec2 p){
+  int m=int(p_elMode+.5);float A=gPx*1.3+gSoft;
+  if(m==0){
+    float y=p.y+.5;float t=gZ*.9;vec2 q=vec2(p.x*2.3*p_elDetail,y*1.15*p_elDetail-t)+gSd.xy;
+    vec2 w=vec2(gnd(q*vec2(1.2,.9)).x,gnd(q*vec2(1.2,.9)+7.3).x);q+=w*vec2(.95,.45)*(.35+y)*p_elForce;w=vec2(gnd(q*2.3+3.1).x,gnd(q*2.3+9.4).x);q+=w*vec2(.36,.22)*p_elForce;
+    float n=.5+.5*(gnd(q*vec2(1.5,.62)).x+.5*gnd(q*vec2(3.1,1.3)+4.).x+.25*gnd(q*vec2(6.3,2.7)+8.).x);
+    float rd=1.-abs(gnd(q*vec2(2.0,.7)+17.).x)*1.7;float base=(1.08-y/max(p_elHeight,.05)*.92);float f=base+(n-.5)*1.5+(rd-.5)*.42;f*=smoothstep(-.04,.10,base+.55*n);
+    float v=smoothstep(.15,1.35,f);v=mix(v,pow(v,.7),.3);return G(clamp(v*(.88+.16*rd),0.,1.),v*.5,smoothstep(.10,.42,f),1.);}
+  if(m==1){
+    float I=0.,V=0.,H=0.;int N=clamp(int(p_elHeight*4.+.5),1,4);
+    for(int L=0;L<N;L++){float fl=float(L);float K=(8.+fl*5.)*p_elDetail;vec2 o=gSd.xy+fl*9.1;
+      #define PSI(P) ((P).y*K+(gnd(vec2((P).x*1.05,(P).y*1.5)+o).x*3.4+gnd((P)*2.3+o+4.).x*.8)*p_elForce*(K/9.))
+      float e=.0025;float s0=PSI(p);vec2 gr=vec2(PSI(p+vec2(e,0.))-s0,PSI(p+vec2(0.,e))-s0)/e;float gl=max(length(gr),K*.25);float id=floor(s0);float d=abs(s0-id-.5)/gl;
+      float h1=h21(vec2(id,fl)+gSd.zx);float s=p.x*(.75+.6*h1)+h1*37.-gZ*(.35+.4*h1);float si=floor(s),sf=s-si;float hs=h21(vec2(si,id*1.7+fl*5.)+gSd.yz);if(hs>.72)continue;float tp=smoothstep(0.,.75,sf)*smoothstep(1.,.93,sf);float w=.0065*(.25+1.1*h21(vec2(id,si)))*tp/(1.+fl*.5);
+      float l=(1.-smoothstep(w-A,w+A,d))*smoothstep(0.,.25,tp)*mix(1.,.45,fl/4.);if(l>0.){V=mix(V,.30+.65*mix(hs/.72,sf,.45),l);H=max(H,sqrt(max(1.-d*d/(w*w+1e-8),0.))*l);I=I+l*(1.-I);}}
+    return G(clamp(V,0.,1.),H,clamp(I,0.,1.),1.);}
+  if(m==2){
+    float hz=p_elHeight*.5-.28;float dy=hz-p.y;float sx=(h11(gSd.x)-.5)*.9;float sky=.42+.34*smoothstep(.45,.0,p.y-hz);vec2 sp=vec2(p.x-sx,p.y-hz-.10);float sr=.055;float sun=1.-smoothstep(sr-A,sr+A,length(sp));sky=mix(sky+.16*exp(-dot(sp,sp)*14.),1.,sun);
+    if(dy<-A)return G(clamp(sky+gnd(vec2(p.x*1.5,p.y*9.)+gSd.yz).x*.07,0.,1.),.0,1.,1.);
+    float z=.16/max(dy,.0015);vec2 w=vec2(p.x*z*4.,z*5.2)+gSd.xy;float h=0.,am=1.,f=1.;float dx=0.;float cv=0.;
+    for(int i=0;i<6;i++){float fp=gPx*z*z*36.*f;float k=smoothstep(.9,.25,fp);if(k<=0.)break;vec2 u=rot(.35*float(i)-.7)*w*f*vec2(.55,1.)*p_elDetail+vec2(0.,gZ*(.5+.2*float(i)));vec3 g=gnd(u);float r=1.-abs(g.x)*1.6;h+=am*mix(g.x,r-.5,.45)*k;cv+=am*g.z*k;dx+=am*g.y*k;am*=.56;f*=1.95;}
+    float sl=cv*p_elForce;float fres=smoothstep(.55,.0,dy);float v=mix(.07,.50,fres*.85)+sl*.15*(.5+fres)+h*.10*p_elForce;float col=exp(-pow((p.x-sx)/(.035+.42*dy),2.));float gt=smoothstep(.15,.85,sl*.9+h*.6+.18+dx*.15);v+=col*(gt*.75+.18)*(1.-dy*.55);
+    v=mix(sky,v,smoothstep(-A,A,dy));return G(clamp(v,0.,1.),h*.55*smoothstep(.0,.25,dy),1.,1.);}
+  float X=p.x+p.y*.28;float fc=X*1.15*max(p_elForce,.05)+gSd.x;float fi=floor(fc);float ff=fc-fi;float off=(h11(fi*1.7+gSd.y)-.5)*.32*min(p_elForce,1.);float y=p.y+off+gnd(vec2(p.x*.85+gSd.z,gSd.x)).x*.22*p_elForce+gnd(vec2(p.x*3.1,p.y*2.)+gSd.xy).x*.025;
+  float t=y*13.*p_elDetail+gSd.y;t+=gnd(vec2(y*6.,gSd.z)).x*1.7;float grt=length(vec2(dFdx(t),dFdy(t)));grt=min(grt,.5);float id=floor(t),f=t-id;float ed=clamp(gPx*13.*p_elDetail*1.8+gSoft*13.,.004,.5);float e=smoothstep(1.-ed*2.,1.,f);
+  float va=h21(vec2(id,gSd.x)),vb=h21(vec2(id+1.,gSd.x));float kd=h21(vec2(id,gSd.z)+3.);float fine=kd>.45?.5+.5*sin(f*TAU*floor(3.+kd*5.)+gnd(vec2(p.x*4.,id)).x*2.):.5;float v=mix(va,vb,e)*.82+.09+(fine-.5)*.12;
+  float gr=gnd(p*vec2(60.,75.)).x*.6+gnd(p*170.).x*.4;v+=gr*.09;float ph=0.;if(kd<.30){VR r=voro(vec2(p.x,y)*34.*p_elDetail+gSd.zx,1.);float pb=smoothstep(.03,.12,r.ed)*step(.35,h21(r.id));v=mix(v,h21(r.id+5.)*.8+.1,pb*.75*(1.-e));ph=pb*.35;}
+  float flt=min(ff,1.-ff)/(1.15*max(p_elForce,.05));float fl=(1.-smoothstep(.0012,.0030+A,flt))*step(.06,p_elForce);
+  return G(clamp(v,0.,1.),h21(vec2(id,gSd.y))*.6+ph+gr*.10-(1.-f)*.12,1.,(1.-fl*.6)*mix(1.,.72,smoothstep(.12,0.,f)));
+}`;
+
 /* ==== schema.js ==== */
 /* Auralith — parameter schemas, presets and static data. */
 const pf = (id, label, min, max, def, o = {}) => ({ id, label, min, max, def, k: 'f', mod: true, ...o });
@@ -1303,7 +1831,7 @@ const MAT_KEYS = ['lit', 'relief', 'rough', 'metal', 'spec', 'coat', 'irid', 'ir
 
 const TYPES = {
   gradient: { name: 'Gradient', desc: 'Linear, radial, conic and mesh gradients', params: [
-    ps('gType', 'Type', ['Linear', 'Radial', 'Conic', 'Diamond', 'Reflected', 'Mesh'], 5),
+    ps('gType', 'Type', ['Linear', 'Radial', 'Conic', 'Diamond', 'Reflected', 'Mesh', 'Heart'], 5),
     pi('gPoints', 'Mesh points', 2, 12, 6, { show: p => p.gType == 5 }),
     pf('gSharp', 'Mesh sharpness', 1, 6, 2.6, { show: p => p.gType == 5 }),
     pf('gNoise', 'Distortion', 0, 1, 0, { r: [0, .5] }), pf('gNoiseScale', 'Distortion scale', .2, 8, 1.5, { log: true }),
@@ -1344,7 +1872,7 @@ const TYPES = {
     pf('tGrad', 'Inner gradient', -1, 1, 0, { r: [-.3, .3] }), pf('tShade', 'Cube shading', 0, 1, .6, { show: p => p.tPattern == 7 }),
     pf('tDrop', 'Drop-out', 0, 1, 0, { r: [0, .3] }), pf('tSeam', 'Gap darkness', 0, 1, .6), pb('tCut', 'Transparent gaps', 0)] },
   shapes: { name: 'Scatter Shapes', desc: 'Bokeh discs, rings, confetti and floating geometry', alpha: true, params: [
-    ps('sShape', 'Shape', ['Circle', 'Ring', 'Square', 'Triangle', 'Hexagon', 'Star', 'Cross', 'Line', 'Diamond'], 0),
+    ps('sShape', 'Shape', ['Circle', 'Ring', 'Square', 'Triangle', 'Hexagon', 'Star', 'Cross', 'Line', 'Diamond', 'Paw print', 'Heart', 'Moon', 'Cloud'], 0),
     pf('sSize', 'Size', .05, 1.6, .7, { r: [.3, 1.2] }), pf('sSizeVar', 'Size variation', 0, 1, .6), pf('sSoft', 'Softness', 0, 1, .05, { r: [0, .6] }),
     pi('sLayers', 'Depth layers', 1, 5, 3), pf('sDepth', 'Depth blur', 0, 1, .5), pf('sJitter', 'Scatter', 0, 1, 1), pf('sFill', 'Density', 0, 1, .6, { r: [.25, .8] }),
     pf('sRot', 'Rotation', -180, 180, 0, { deg: true, unit: '°' }), pf('sRotVar', 'Rotation variation', 0, 1, 0),
@@ -1379,6 +1907,46 @@ const TYPES = {
     pf('sgSpread', 'Spread', .1, 2, 1), pf('sgWidth', 'Line width', .2, 8, 1, { log: true }), pf('sgGlow', 'Glow', 0, 2, .3),
     pf('sgFocus', 'Centre focus', 0, 3, 1), pf('sgCoh', 'Line coherence', 0, 1, .12, { r: [.04, .3] }), pf('sgDetail', 'Detail', 0, 1.5, .5),
     pb('sgRidge', 'Ridges only', 0), pf('sgOcc', 'Occlusion', 0, 1, 1)] },
+  dither: { name: 'Dither', desc: 'Pixel-art shading: a smooth field broken into ordered dots', params: [
+    ps('dField', 'Field', ['Horizon', 'Glow', 'Clouds', 'Waves', 'Planet'], 0), ps('dMatrix', 'Pattern', ['Bayer 2×2', 'Bayer 4×4', 'Bayer 8×8', 'Scattered', 'Clustered dots'], 1),
+    pf('dCells', 'Pixels across height', 20, 540, 135, { log: true, r: [72, 216] }), pi('dLevels', 'Colour levels', 2, 12, 4), pf('dContrast', 'Contrast', .3, 3, 1, { r: [.8, 1.4] }), pf('dBias', 'Brightness', -.5, .5, 0, { r: [-.12, .12] }),
+    pf('dFScale', 'Field scale', .2, 5, 1, { log: true, r: [.6, 1.8] }), pf('dGap', 'Pixel gap', 0, .8, 0, { norand: true }), pb('dRound', 'Round pixels', 0), pb('dCut', 'Transparent darks', 0)] },
+  polygon: { name: 'Polygon', desc: 'Nested, twisting and overlapping polygons', params: [
+    ps('gyMode', 'Mode', ['Nested whirl', 'Tunnel', 'Rosette'], 0), pi('gySides', 'Sides', 3, 12, 6, { r: [3, 8] }), pi('gyRings', 'Count', 2, 60, 28, { r: [10, 48] }),
+    pf('gyTwist', 'Twist', -60, 60, 8, { deg: true, unit: '°', r: [3, 16] }), pf('gyAlt', 'Alternate colours', 0, 1, .35), pf('gyVar', 'Colour variation', 0, 1, 0, { r: [0, .3] }), pf('gyLine', 'Outline', 0, 1, 0, { r: [0, .4] })] },
+  veins: { name: 'Veins', desc: 'Leaf venation, marble veining and capillary networks', params: [
+    ps('vnMode', 'Mode', ['Leaf', 'Marble', 'Capillaries'], 0), pf('vnDensity', 'Density', .3, 4, 1, { log: true, r: [.6, 1.8] }), pf('vnWidth', 'Vein width', .2, 4, 1, { log: true, r: [.6, 1.7] }),
+    pi('vnLevels', 'Branching', 1, 4, 3), pf('vnWarp', 'Wander', 0, 1, .4), pf('vnVar', 'Colour variation', 0, 1, .6), pb('vnSink', 'Engraved', 0), pb('vnCut', 'Transparent ground', 0)] },
+  carpet: { name: 'Carpet', desc: 'Knotted rugs, kilims and shag pile', params: [
+    ps('rgStyle', 'Style', ['Medallion', 'Kilim', 'Lattice', 'Shag'], 0), pf('rgKnots', 'Knots across height', 40, 500, 170, { log: true, r: [110, 240] }), pf('rgMotif', 'Motif scale', .3, 4, 1, { log: true, r: [.7, 1.5] }),
+    pi('rgColors', 'Yarn colours', 2, 9, 6), pf('rgPile', 'Pile depth', 0, 1, .6), pf('rgVar', 'Yarn variation', 0, 1, .5), pf('rgWear', 'Wear', 0, 1, .15, { r: [0, .4] })] },
+  transit: { name: 'Transit Map', desc: 'Subway lines with stations and interchanges', alpha: true, params: [
+    pi('trLines', 'Lines', 1, 14, 8), pf('trWidth', 'Line width', .3, 3, 1, { log: true, r: [.7, 1.4] }), pf('trWander', 'Wander', 0, 1, .6), pf('trRound', 'Corner radius', 0, 2, .8, { r: [.4, 1.4] }),
+    pf('trStops', 'Stations', 0, 1, .55), pf('trCasing', 'Crossing gap', 0, 1, .35)] },
+  cans: { name: 'Cans', desc: 'Drink-can lids, stacked cans and crumpled metal', alpha: true, params: [
+    ps('cnMode', 'Mode', ['Lids', 'Stacked', 'Crumpled'], 0), pf('cnCoh', 'Colour coherence', 0, 1, .4), pf('cnTurn', 'Turn / stagger', 0, 1, 1), pf('cnTab', 'Tab colour / shine', 0, 1, .7)] },
+  windows: { name: 'Windows', desc: 'Lit façades, night skylines and light falling through panes', params: [
+    ps('wdMode', 'Mode', ['Façade', 'Skyline', 'Window light'], 0), pf('wdLit', 'Lights on', 0, 1, .4), pf('wdGap', 'Spacing', .05, .8, .32, { r: [.2, .5] }), pf('wdFrame', 'Frame', 0, 2, .8), pf('wdCurtain', 'Blinds / softness', 0, 1, .6),
+    pf('wdVar', 'Variation', 0, 1, .7), pi('wdLayers', 'Skyline depth', 1, 5, 4, { show: p => p.wdMode == 1 })] },
+  textile: { name: 'Woven Textile', desc: 'Houndstooth, gingham, tartan, herringbone, argyle and basket weave', params: [
+    ps('txWeave', 'Weave', ['Houndstooth', 'Gingham', 'Tartan', 'Herringbone', 'Argyle', 'Basket'], 0), pi('txThreads', 'Threads', 2, 48, 8, { r: [4, 28] }), pf('txThread', 'Thread depth', 0, 1, .5), pf('txVar', 'Yarn variation', 0, 1, .4), pf('txLow', 'Dark yarn colour', 0, .8, .05, { r: [0, .2] })] },
+  wood: { name: 'Wood', desc: 'Wood grain, planks, chevron parquet and tree rings', params: [
+    ps('woMode', 'Cut', ['Solid board', 'Planks', 'Chevron parquet', 'Tree rings'], 0), pf('woRings', 'Ring density', .3, 4, 1, { log: true, r: [.6, 1.7] }), pf('woFigure', 'Figure', 0, 2, 1, { r: [.5, 1.5] }), pf('woContrast', 'Grain contrast', 0, 1.6, 1, { r: [.7, 1.2] }),
+    pf('woFibre', 'Fibres & pores', 0, 1.5, .8), pf('woKnots', 'Knots / checks', 0, 1, .2, { r: [0, .5] }), pf('woPlank', 'Board size', .3, 3, 1, { log: true, show: p => p.woMode == 1 || p.woMode == 2 }), pf('woTone', 'Board variation', 0, 1, .5), pf('woGap', 'Joint width', 0, 2, .5)] },
+  mesh: { name: 'Mesh & Fence', desc: 'Woven wire, perforated and expanded metal, chain-link, chainmail and pickets', alpha: true, params: [
+    ps('meMode', 'Type', ['Woven wire', 'Perforated plate', 'Expanded metal', 'Chain-link', 'Chainmail', 'Picket fence'], 0), pf('meWire', 'Thickness', .3, 2.2, 1, { log: true, r: [.6, 1.5] }), pf('meVar', 'Colour variation', 0, 1, .4)] },
+  stitch: { name: 'Stitch', desc: 'Cross-stitch, fair-isle knit, sashiko embroidery and quilting', params: [
+    ps('smMode', 'Technique', ['Cross-stitch', 'Knit', 'Sashiko', 'Quilted'], 0), ps('smPat', 'Embroidery pattern', ['Linked circles', 'Sea waves', 'Diamond lattice'], 0, { show: p => p.smMode == 2 }), pf('smCount', 'Stitches across height', 20, 160, 60, { log: true, r: [40, 90] }), pf('smFill', 'Motif density', 0, 1, .6), pf('smCloth', 'Cloth colour', 0, 1, .06, { norand: true })] },
+  arcade: { name: 'Arcade', desc: 'Pixel sprites, mazes, stacked blocks and pixel landscapes', params: [
+    ps('acMode', 'Scene', ['Sprites', 'Maze', 'Blocks', 'Pixel hills'], 0), pf('acCells', 'Pixels across height', 24, 240, 90, { log: true, r: [70, 135] }), pf('acFill', 'Density', 0, 1, .7, { r: [.4, .9] }), pf('acGap', 'Pixel gap', 0, .6, .08, { r: [0, .2] }), pb('acCut', 'Transparent background', 0)] },
+  circuit: { name: 'Circuit', desc: 'Board traces, solder pads and chips', params: [
+    pf('ciScale', 'Trace scale', .3, 4, 1, { log: true, r: [.7, 1.6] }), pf('ciDensity', 'Trace density', .1, .95, .55, { r: [.42, .7] }), pf('ciWidth', 'Trace width', .4, 2.5, 1, { log: true, r: [.7, 1.4] }), pf('ciChips', 'Chips', 0, 1, .2, { r: [0, .4] }), pf('ciFine', 'Fine traces', 0, 1, .7), pf('ciGlow', 'Signal glow', 0, 1, .5)] },
+  neural: { name: 'Neural Network', desc: 'Linked nodes with signals passing between them', alpha: true, params: [
+    ps('nuMode', 'Layout', ['Web', 'Layered'], 0), pf('nuNode', 'Node size', .3, 3, 1, { log: true, r: [.7, 1.6] }), pf('nuWire', 'Link width', .3, 4, 1, { log: true, r: [.7, 1.6] }), pf('nuPulse', 'Signals', 0, 1.5, .8), pi('nuLayers', 'Depth', 1, 3, 2, { show: p => p.nuMode == 0 })] },
+  bolt: { name: 'Electricity', desc: 'Lightning, plasma arcs and heartbeat traces', alpha: true, params: [
+    ps('boMode', 'Type', ['Lightning', 'Plasma arcs', 'Heartbeat'], 0), pi('boCount', 'Count', 1, 4, 1), pi('boBranch', 'Branches', 0, 9, 6, { show: p => p.boMode == 0 }), pf('boJag', 'Jaggedness', 0, 2.5, 1, { r: [.6, 1.5] }), pf('boWidth', 'Width', .3, 5, 1, { log: true, r: [.8, 1.8] }), pf('boGlow', 'Glow', 0, 2, 1, { r: [.6, 1.3] })] },
+  elements: { name: 'Elements', desc: 'Fire, wind, water and earth', params: [
+    ps('elMode', 'Element', ['Fire', 'Wind', 'Water', 'Earth'], 0), pf('elForce', 'Force', 0, 2, 1, { r: [.5, 1.4] }), pf('elDetail', 'Detail', .3, 4, 1, { log: true, r: [.7, 1.6] }), pf('elHeight', 'Height / depth', .1, 1.6, .8, { r: [.5, 1] })] },
   graph: { name: 'Node Graph', desc: 'Your own generator, wired from source, math and domain nodes', graph: true, params: [] }
 };
 for (const t in TYPES) {
@@ -1863,7 +2431,9 @@ class Engine {
     const fx = doc.fx; let pad = 0;
     if (fx.ca > 0) pad = Math.max(pad, fx.ca * .012 * fullH * Math.max(fullW / fullH, 1) + 2);
     if (fx.sharpen > 0) pad = Math.max(pad, 2);
-    for (const L of doc.layers) if (L.visible && L.p.trans > 0 && L.p.lit > 0) pad = Math.max(pad, (L.p.refract * 2.2 + (L.p.frost || 0)) * fullH + 2);
+    let glass = 0; /* stacked glass refracts what the glass below already bent, so the reach adds up */
+    for (const L of doc.layers) if (L.visible && L.p.trans > 0 && L.p.lit > 0) glass += (L.p.refract * 2.2 + (L.p.frost || 0)) * fullH + 2;
+    pad = Math.max(pad, glass);
     return Math.max(ss > 1 ? 1 : 0, Math.min(Math.ceil(pad), Math.floor(1024 / ss)));
   }
   postUniforms(P, doc) {
@@ -2320,6 +2890,229 @@ const Model = (() => {
     ridgeLines: { name: 'Ridge Lines', make(h) {
       const pal = h.pal(h.pick(['night', 'vivid', 'pastel']));
       return { palettes: [pal], layers: [layer('graph', { relief: h.R(.5, .9), scale: h.R(.9, 1.6), rot: h.R(-180, 180) }, { graph: Graph.jitter(Graph.template('Topo ridges'), h, .5, .6), mat: h.pick(['Matte paper', 'Satin', 'Rubber']), name: 'Ridges' })], fx: { vig: .25, grain: .1 } };
+    } },
+    /* ---- dither, polygon, veins, carpet, subway, can, window, houndstooth, paw, baby ---- */
+    ditherHorizon: { name: 'Dithered Horizon', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night'])), f = h.pick([0, 2, 2, 3]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('dither', { dField: f, dMatrix: h.pick([1, 1, 2, 4]), dCells: h.pick([108, 135, 180]), dLevels: h.I(4, 7), dFScale: h.R(.7, 1.4), dContrast: h.R(.95, 1.3), palMode: 0 }, { name: 'Dithered sky' })], fx: { vig: .12, grain: 0 } };
+    } },
+    ditherPlanet: { name: 'Dither Planet', make(h) {
+      const pal = h.pal(h.pick(['night', 'deep', 'vivid']));
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [
+        layer('dither', { dField: 4, dMatrix: h.pick([1, 2]), dCells: h.pick([135, 180, 216]), dLevels: h.I(4, 6), dFScale: h.R(.85, 1.35), ox: h.R(-.45, .45), oy: h.R(-.12, .12), palMode: 0 }, { name: 'Planet' }),
+        layer('stars', { stDensity: .2, stSize: .5, stGlow: .3, stFlare: 0, stLayers: 2, opacity: .7, mask: 1, maskSize: .62, maskFeather: .15, maskInv: 1 }, { blend: 8, solid: '#ffffff', name: 'Stars' })], fx: { vig: .2, grain: 0, bloom: .12 } };
+    } },
+    polygonWhirl: { name: 'Polygon Whirl', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'vivid', 'night'])), n = h.pick([3, 4, 5, 6, 6, 8]), N = h.I(26, 52);
+      /* pick the twist that makes the last polygon small enough to close the centre */
+      let tw = 1; const c0 = Math.cos(Math.PI / n); while (tw < 180 / n && Math.pow(c0 / Math.cos(Math.PI / n - tw * Math.PI / 180), N) > .03) tw += .1;
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('polygon', { gyMode: 0, gySides: n, gyRings: N, gyTwist: tw * (h.chance(.5) ? 1 : -1), gyAlt: h.pick([0, 0, .25, .5]), gyLine: h.chance(.3) ? h.R(.1, .3) : 0, ox: h.R(-.3, .3), oy: h.R(-.12, .12), relief: h.R(.3, .6), lit: .7, palScale: h.R(1, 1.8) }, { mat: h.pick(['Satin', 'Matte paper', 'Glossy plastic']), name: 'Whirl' })], fx: { vig: .25, grain: .07 } };
+    } },
+    polygonTunnel: { name: 'Polygon Tunnel', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night'])), ros = h.chance(.35);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [ros ?
+        layer('polygon', { gyMode: 2, gySides: h.pick([3, 4, 5, 6]), gyRings: h.I(9, 24), gyTwist: h.R(5, 30), gyAlt: h.R(.3, .8), scale: h.R(1, 1.5), relief: .3, lit: .4 }, { mat: 'Satin', name: 'Rosette' }) :
+        layer('polygon', { gyMode: 1, gySides: h.pick([3, 4, 5, 6, 8]), gyRings: h.I(18, 40), gyTwist: h.R(-22, 22), gyAlt: h.pick([0, .3, .7]), ox: h.R(-.2, .2), oy: h.R(-.1, .1), emit: .15 }, { name: 'Tunnel' })], fx: { vig: .35, bloom: h.R(.1, .3), grain: .07 } };
+    } },
+    leafVeins: { name: 'Leaf Veins', make(h) {
+      const pal = h.pick([PAL('Forest Mist'), PAL('Matcha'), PAL('Emerald City'), PAL('Copper Patina'), PAL('Terracotta'), h.pal('vivid')]);
+      return { palettes: [pal], layers: [layer('veins', { vnMode: 0, vnDensity: h.R(.7, 1.5), vnWidth: h.R(.8, 1.5), vnLevels: 3, vnWarp: h.R(.2, .6), vnSink: h.chance(.3) ? 1 : 0, rot: h.R(-70, 70), scale: h.R(.9, 1.5), ox: h.R(-.25, .25), relief: h.R(.35, .6), sss: .5, rough: .42 }, { mat: 'Wax / jade', name: 'Leaf' })], fx: { vig: .35, grain: .06 } };
+    } },
+    marbleVeins: { name: 'Marble Veins', make(h) {
+      const stone = h.pick([['Carbon', 0, '#d9a520'], ['Indigo Dye', 0, '#e2b33a'], ['Emerald City', 0, '#f0e2b0'], ['Plum Wine', 0, '#e8c9a0'], ['Opal', 1, '#8a7a6a']]), pal = PAL(stone[0]);
+      return { palettes: [pal, h.pick([PAL('Gold Leaf'), PAL('Rose Gold'), PAL('Copper Patina')])], bg: palHex(pal, 0), layers: [
+        layer('noise', { nWarp: h.R(.5, .8), nOct: 5, nContrast: 1.5, scale: h.R(.9, 1.5), palScale: stone[1] ? .8 : .5, palMode: 0, relief: .08 }, { mat: 'Polished stone', name: 'Stone' }),
+        layer('veins', { vnMode: 1, vnCut: 1, vnDensity: h.R(.7, 1.3), vnWidth: h.R(.6, 1.2), vnLevels: 2, vnWarp: h.R(.5, .9), rot: h.R(-180, 180), relief: .1, opacity: .4 }, { solid: '#ffffff', name: 'Pale veins' }),
+        layer('veins', { vnMode: 1, vnCut: 1, vnDensity: h.R(.5, .9), vnWidth: h.R(.8, 1.5), vnLevels: 1, vnWarp: h.R(.5, .9), rot: h.R(-180, 180), relief: .12, rough: .3 }, { solid: stone[2], mat: 'Polished chrome', name: 'Metal veins' })], light: { env: 1 }, fx: { vig: .25, grain: .04, bloom: .1 } };
+    } },
+    kilim: { name: 'Kilim', make(h) {
+      const pal = h.pick([PAL('Terracotta'), PAL('Retro Print'), PAL('Desert Dusk'), PAL('Cobalt & Clay'), PAL('Bauhaus'), h.pal('vivid')]);
+      return { palettes: [pal], layers: [layer('carpet', { rgStyle: 1, rgKnots: h.R(130, 210), rgMotif: h.R(.7, 1.3), rgColors: h.I(5, 7), rgPile: .45, rgWear: h.R(.05, .3), relief: .3, palMode: 0, rot: h.pick([0, 0, 0, 90]) }, { mat: 'Velvet', name: 'Flatweave' })], fx: { vig: .22, grain: .07 } };
+    } },
+    medallionRug: { name: 'Medallion Rug', make(h) {
+      const pal = h.pick([PAL('Blood Moon'), PAL('Plum Wine'), PAL('Cobalt & Clay'), PAL('Terracotta'), PAL('Lagoon'), h.pal('vivid')]);
+      return { palettes: [pal], layers: [layer('carpet', { rgStyle: h.pick([0, 0, 0, 2]), rgKnots: h.R(150, 230), rgMotif: h.R(.8, 1.25), rgColors: h.I(5, 8), rgPile: .6, rgWear: h.R(.05, .3), relief: .35, palMode: 0 }, { mat: 'Velvet', name: 'Rug' })], fx: { vig: .3, grain: .06 } };
+    } },
+    shagPile: { name: 'Shag Pile', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'pastel', 'night']));
+      return { palettes: [pal], layers: [layer('carpet', { rgStyle: 3, rgKnots: h.R(60, 100), rgMotif: h.R(.6, 1.3), rgColors: h.I(4, 7), rgPile: 1, rgVar: .9, rgWear: 0, relief: .7, palMode: 0 }, { mat: 'Velvet', name: 'Shag' })], fx: { vig: .3, grain: .05 } };
+    } },
+    subwayMap: { name: 'Subway Map', make(h) {
+      const dark = h.chance(.45), pal = h.pick([PAL('Bauhaus'), PAL('Retro Print'), PAL('Citrus Pop'), PAL('Coral Reef'), h.pal('vivid')]), bg = dark ? h.pick(['#12151c', '#16181d', '#0f1a24']) : h.pick(['#f4f1ea', '#eef1f3', '#f7f3e8']);
+      pal.stops[0].c = dark ? '#0d0f14' : '#1b1d22'; pal.stops[pal.stops.length - 1].c = '#fbfaf6';
+      return { palettes: [pal], bg, layers: [
+        layer('contour', { ctLines: 3, ctFill: 0, ctWidth: 5, ctOct: 1.5, scale: .6, opacity: dark ? .14 : .12, ctMajor: 1 }, { solid: dark ? '#5f86a8' : '#7fa6c4', name: 'River' }),
+        layer('transit', { trLines: h.I(6, 11), trWidth: h.R(.8, 1.35), trWander: h.R(.35, .8), trRound: h.R(.5, 1.3), trStops: h.R(.4, .75), trCasing: .35, scale: h.R(.85, 1.35), rot: h.pick([0, 0, 0, 45]), palMode: 0 }, { name: 'Lines' })], fx: { vig: dark ? .2 : .06, grain: .06 } };
+    } },
+    subwayTile: { name: 'Subway Tile', make(h) {
+      const pal = h.pick([PAL('Glacier'), PAL('Seafoam'), PAL('Emerald City'), PAL('Rose Gold'), PAL('Nordic Dawn'), h.pal('pastel')]), white = h.chance(.5);
+      const base = { tPattern: 1, scale: h.R(.7, 1.1), tGap: .035, tRound: .12, tBevel: .14, tSeam: .55, tCoh: .2, relief: .55 };
+      const L = [layer('tiles', { ...base, tCohScale: 2, palOff: white ? .62 : .2, palScale: white ? .3 : .65, palMode: 0 }, { mat: 'Ceramic glaze', name: 'Tiles' })]; L[0].seed = 77;
+      if (h.chance(.7)) { const b = layer('tiles', { ...base, palOff: 0, palScale: .4, palMode: 0, mask: 3, maskSize: h.R(.05, .09) / base.scale, maskFeather: .01, maskY: 0 }, { mat: 'Ceramic glaze', name: 'Station band' }); b.p.maskSize = base.scale / 12 * h.pick([1, 3]); b.seed = 77; L.push(b); }
+      return { palettes: [pal], bg: palHex(pal, .3), layers: L, keepSeeds: true, fx: { vig: .3, grain: .05, bloom: .08 } };
+    } },
+    canLids: { name: 'Can Lids', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night'])), plain = h.chance(.35);
+      return { palettes: [pal], bg: '#0a0a0c', layers: [layer('cans', { cnMode: 0, scale: h.R(.7, 1.3), rot: h.R(-30, 30), cnCoh: h.R(.2, .8), cnTurn: h.pick([1, 1, .15]), cnTab: h.R(.4, 1), relief: h.R(.45, .7), sat: plain ? .15 : .9, bri: 1.15, palOff: .3, palScale: .7, palMode: 0, rough: .24 }, { mat: 'Anodized aluminium', name: 'Lids' })], light: { env: 0 }, fx: { vig: .4, grain: .05, bloom: .15, bloomThr: .85 } };
+    } },
+    popCans: { name: 'Pop Cans', make(h) {
+      const pal = h.pick([PAL('Bauhaus'), PAL('Retro Print'), PAL('Citrus Pop'), PAL('Vaporwave'), PAL('Dragonfruit'), h.pal('vivid')]), bg = palHex(pal, h.pick([0, 1, .5]));
+      return { palettes: [pal], bg, layers: [layer('cans', { cnMode: 1, scale: h.R(.75, 1.2), cnCoh: h.R(0, .5), cnTurn: h.pick([0, 1]), cnTab: h.R(.5, 1), relief: .35, lit: .55, palMode: 0, shOp: .3, shDist: .015, shBlur: .03 }, { mat: 'Pearlescent paint', name: 'Cans' })], fx: { vig: .2, grain: .08 } };
+    } },
+    crushedCan: { name: 'Crushed Can', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'vivid', 'night']));
+      return { palettes: [pal], layers: [layer('cans', { cnMode: 2, scale: h.R(.6, 1.2), rot: h.R(-180, 180), cnCoh: h.R(.6, 1), cnTurn: h.R(.2, 1), relief: h.R(.5, .75), rough: h.R(.2, .32), microAmt: 0 }, { mat: 'Anodized aluminium', name: 'Crumpled aluminium' })], light: { env: h.pick([0, 0, 1, 5]) }, fx: { vig: .3, grain: .05, bloom: .15, bloomThr: .85, contrast: 1.08 } };
+    } },
+    cityWindows: { name: 'City Windows', make(h) {
+      const sky = h.pal(h.pick(['night', 'vivid'])), warm = h.pick([PAL('Ember'), PAL('Nordic Dawn'), PAL('Deep Space'), PAL('Cobalt & Clay'), PAL('Synthwave')]), front = h.chance(.45);
+      return front ? { palettes: [warm], bg: palHex(warm, 0), layers: [layer('windows', { wdMode: 0, wdLit: h.R(.25, .55), wdGap: h.R(.25, .45), wdFrame: h.R(.4, 1.1), scale: h.R(.6, 1.2), relief: .25, lit: .35, emit: .15, palMode: 0 }, { mat: 'Matte paper', name: 'Façade' })], fx: { bloom: h.R(.25, .5), bloomThr: .6, vig: .4, grain: .08 } }
+        : { palettes: [sky, warm], bg: palHex(sky, 0), layers: [layer('gradient', { gType: 0, palScale: .8, palMode: 0, invert: 1, gNoise: .15 }, { name: 'Sky' }),
+          layer('windows', { wdMode: 1, wdLit: h.R(.3, .6), wdGap: h.R(.3, .45), wdLayers: h.I(3, 5), wdVar: h.R(.6, 1), oy: h.R(-.1, .02), emit: .12, palMode: 0 }, { palette: 1, name: 'Skyline' })], fx: { bloom: h.R(.25, .45), bloomThr: .6, vig: .3, grain: .08 } };
+    } },
+    windowLight: { name: 'Window Light', make(h) {
+      const pal = h.pick([PAL('Desert Dusk'), PAL('Peach Sorbet'), PAL('Terracotta'), PAL('Rose Gold'), PAL('Nordic Dawn'), PAL('Sandstone'), h.pal('vivid')]);
+      return { palettes: [pal], layers: [layer('windows', { wdMode: 2, wdCurtain: h.R(.3, .9), wdVar: h.R(.3, 1), wdFrame: h.R(.5, 1.4), scale: h.R(.95, 1.35), ox: h.R(-.3, .3), oy: h.R(-.08, .08), sym: 0, stretch: h.R(-.1, .25), palMode: 0, relief: .25, lit: .25 }, { mat: 'Matte paper', name: 'Light on the wall' })], fx: { vig: .3, grain: .14, bloom: .15, bloomThr: .7 } };
+    } },
+    rainyWindow: { name: 'Rainy Window', make(h) {
+      const bgp = h.pal('deep'), lights = h.pal('vivid');
+      const drops = (sc, sz, fill) => layer('shapes', { sShape: 0, sSize: sz, sSizeVar: .75, sSoft: 0, sLayers: 1, sFill: fill, sJitter: 1, sAlphaVar: 0, scale: sc, stretch: -.12, sat: 0, bri: 2.4, refract: h.R(.08, .13), relief: .3, coat: .25, envRef: .08, rim: 0, trans: 1, shOp: .22, shDist: .003, shBlur: .006 }, { mat: 'Clear glass', name: 'Drops', solidc: 1 });
+      return { palettes: [bgp, lights], bg: palHex(bgp, 0), layers: [
+        layer('gradient', { gType: 5, gPoints: 5, palScale: .8 }, { name: 'Night street' }),
+        layer('shapes', { sShape: 0, sSize: 1.2, sSizeVar: .5, sSoft: .22, sLayers: 3, sDepth: .7, sFill: h.R(.35, .55), sAlphaVar: .6, scale: h.R(1, 1.5), opacity: .75 }, { blend: 2, palette: 1, name: 'City lights' }),
+        drops(.14, .75, .8), drops(.3, .6, .5), drops(.62, .5, .3)], fx: { bloom: .3, bloomThr: .7, vig: .35, grain: .08 } };
+    } },
+    houndstooth: { name: 'Houndstooth', make(h) {
+      const pal = h.pick([PAL('Ink'), PAL('Ink'), PAL('Rose Gold'), PAL('Terracotta'), PAL('Indigo Dye'), PAL('Cobalt & Clay'), h.pal('vivid')]);
+      return { palettes: [pal], layers: [layer('textile', { txWeave: 0, scale: h.R(.45, 1.5), txThreads: h.pick([4, 6, 8]), txThread: h.R(.3, .7), txVar: h.R(.2, .5), txLow: h.R(0, .12), rot: h.pick([0, 0, 0, 90]), relief: .3, palMode: 0 }, { mat: h.pick(['Velvet', 'Matte paper']), name: 'Houndstooth' })], fx: { vig: .25, grain: .08 } };
+    } },
+    tartan: { name: 'Woven Cloth', make(h) {
+      const pal = h.pal(h.pick(['vivid', 'night', 'pastel']));
+      return { palettes: [pal], layers: [layer('textile', { txWeave: h.pick([2, 2, 1, 3, 4, 5]), scale: h.R(.7, 1.6), txThreads: h.pick([20, 24, 30]), txThread: h.R(.4, .8), txVar: h.R(.15, .4), rot: h.pick([0, 0, 0, 45]), relief: .3, palMode: 0 }, { mat: 'Velvet', name: 'Cloth' })], fx: { vig: .28, grain: .07 } };
+    } },
+    pawPrints: { name: 'Paw Prints', make(h) {
+      const pal = h.pick([PAL('Peach Sorbet'), PAL('Terracotta'), PAL('Retro Print'), PAL('Seafoam'), PAL('Candy Shop'), h.pal('vivid')]), dark = h.chance(.35), bg = palHex(pal, dark ? 0 : 1);
+      const paws = (sc, sz, fill, o) => layer('shapes', { sShape: 9, sSize: sz, sSizeVar: .25, sSoft: 0, sLayers: 1, sFill: fill, sJitter: .32, sRotVar: .22, sRot: h.R(-25, 25), sAlphaVar: 0, sCoh: .25, scale: sc, opacity: o, palScale: .75, palOff: dark ? .25 : 0, palMode: 0, relief: .35, shOp: .22, shDist: .008, shBlur: .016 }, { mat: h.pick(['Clay', 'Rubber', 'Glossy plastic']), name: 'Paws' });
+      return { palettes: [pal], bg, layers: [paws(h.R(1, 1.7), h.R(.95, 1.15), h.R(.9, 1), 1)], fx: { vig: .14, grain: .08 } };
+    } },
+    nurseryMobile: { name: 'Nursery Mobile', make(h) {
+      const pal = h.pick([PAL('Candy Shop'), PAL('Cotton Candy'), PAL('Opal'), PAL('Lavender Haze'), h.pal('pastel'), h.pal('pastel')]), night = h.chance(.35), sky = night ? PAL('Lavender Haze') : pal;
+      const toy = (shape, sc, sz, fill, name, o = {}) => layer('shapes', { sShape: shape, sSize: sz, sSizeVar: .4, sSoft: 0, sLayers: 1, sFill: fill, sJitter: .7, sRotVar: .06, sAlphaVar: 0, sCoh: .1, scale: sc, relief: .55, sss: .5, shOp: .22, shDist: .014, shBlur: .03, palOff: night ? .35 : 0, palScale: night ? .6 : 1, palMode: 0, ...o }, { mat: 'Rubber', name, solid: o.solidc });
+      const clouds = toy(12, h.R(1.4, 2), 1.05, .5, 'Clouds'); clouds.colorMode = 1; clouds.solid = '#fdfbf7';
+      return { palettes: [pal, sky], bg: palHex(sky, .5), layers: [layer('gradient', { gType: 0, palScale: night ? .55 : .5, palOff: night ? .05 : .3, palMode: 0, gNoise: .2 }, { palette: 1, name: 'Sky' }),
+        toy(5, h.R(.8, 1.1), .42, .4, 'Stars', { sRotVar: .3 }), toy(10, h.R(1, 1.4), .5, .28, 'Hearts'), clouds, toy(11, h.R(1.6, 2.2), .7, .28, 'Moons')], fx: { vig: .08, grain: .08, fade: .06 } };
+    } },
+    babyBlocks: { name: 'Baby Blocks', make(h) {
+      const pal = h.pick([PAL('Candy Shop'), PAL('Cotton Candy'), PAL('Peach Sorbet'), PAL('Seafoam'), h.pal('pastel'), h.pal('pastel')]);
+      return { palettes: [pal], layers: [layer('tiles', { tPattern: 7, scale: h.R(1, 1.7), tGap: .025, tShade: .75, tCoh: .15, tSeam: .3, tBevel: .2, relief: .35, lit: .6, micro: 2, microAmt: .35, microScale: 260, palMode: 2 }, { mat: 'Velvet', name: 'Quilt' }),
+        layer('textile', { txWeave: 1, txThreads: 14, txThread: 1, txVar: .3, scale: .35, opacity: .14 }, { blend: 4, solid: '#ffffff', name: 'Cotton weave' })], fx: { vig: .15, grain: .08, fade: .06 } };
+    } },
+    /* ---- wood, mesh, fence, stitch, games, circuit, AI, electricity, the elements, hearts ---- */
+    woodGrain: { name: 'Wood Grain', make(h) {
+      const pal = h.pick([PAL('Sandstone'), PAL('Terracotta'), PAL('Desert Dusk'), PAL('Graphite'), Color.fromHexList('Walnut', '1d100a,4a2a18,7d4b2a,b07b4a,dcb98a'), Color.fromHexList('Walnut', '1d100a,4a2a18,7d4b2a,b07b4a,dcb98a'), Color.fromHexList('Oak', '4a3018,8a5f34,b98a52,dcb780,f2dcb4'), h.pal('vivid')]), md = h.pick([0, 0, 1, 1]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('wood', { woMode: md, woRings: h.R(.7, 1.5), woFigure: h.R(.7, 1.5), woContrast: h.R(.8, 1.2), woKnots: h.R(0, .5), woPlank: h.R(.8, 1.6), woTone: h.R(.3, .8), rot: h.pick([0, 0, 90]), relief: .16, palMode: 0, rough: .45 }, { mat: 'Satin', name: md ? 'Planks' : 'Board' })], fx: { vig: .3, grain: .05 } };
+    } },
+    parquet: { name: 'Chevron Parquet', make(h) {
+      const pal = h.pick([Color.fromHexList('Walnut', '1d100a,4a2a18,7d4b2a,b07b4a,dcb98a'), Color.fromHexList('Oak', '4a3018,8a5f34,b98a52,dcb780,f2dcb4'), PAL('Graphite'), PAL('Terracotta'), h.pal('night'), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('wood', { woMode: 2, woRings: h.R(.6, 1.1), woFigure: .3, woContrast: .7, woPlank: h.R(.9, 1.6), woTone: h.R(.6, 1), woKnots: 0, woGap: .35, relief: .2, palMode: 0, rough: .3, coat: .25 }, { mat: 'Satin', name: 'Parquet' })], fx: { vig: .3, grain: .05 } };
+    } },
+    treeRings: { name: 'Tree Rings', make(h) {
+      const pal = h.pick([PAL('Sandstone'), PAL('Terracotta'), PAL('Matcha'), Color.fromHexList('Oak', '4a3018,8a5f34,b98a52,dcb780,f2dcb4'), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('wood', { woMode: 3, woRings: h.R(.6, 1.6), woFigure: h.R(.7, 1.6), woContrast: h.R(.9, 1.3), woKnots: h.R(.1, .6), scale: h.R(.9, 1.5), relief: .2, palMode: 0 }, { mat: 'Matte paper', name: 'Rings' })], fx: { vig: .3, grain: .07 } };
+    } },
+    metalMesh: { name: 'Metal Mesh', make(h) {
+      const back = h.pal('vivid'), metal = h.pick([PAL('Graphite'), PAL('Ink'), PAL('Gold Leaf'), PAL('Copper Patina')]), md = h.pick([0, 0, 1, 2, 4, 4]);
+      return { palettes: [back, metal], bg: '#050506', layers: [layer('gradient', { gType: 5, gPoints: 5, bri: .8 }, { name: 'Light behind' }),
+        layer('mesh', { meMode: md, meWire: md == 1 ? h.R(.8, 1.4) : h.R(.9, 1.5), meVar: .4, scale: h.R(.5, 1), rot: md == 0 ? h.pick([0, 45]) : h.pick([0, 0, 90]), relief: md == 4 ? .5 : .6, palOff: .35, palScale: .6, palMode: 0, shOp: .55, shDist: .014, shBlur: .02, microAmt: 0, rough: .3 }, { palette: 1, mat: 'Anodized aluminium', name: 'Mesh' })], fx: { vig: .4, grain: .05, bloom: .15, bloomThr: .8 } };
+    } },
+    chainLink: { name: 'Chain-Link Sunset', make(h) {
+      const sky = h.pick([PAL('Sunset Boulevard'), PAL('Peach Sorbet'), PAL('Infrared'), PAL('Desert Dusk'), h.pal('vivid')]);
+      return { palettes: [sky], bg: palHex(sky, .5), layers: [layer('gradient', { gType: 0, invert: 1, palMode: 0, gNoise: .25 }, { name: 'Sky' }),
+        layer('shapes', { sShape: 0, sSize: 1.2, sSizeVar: .5, sSoft: .3, sLayers: 3, sFill: .35, scale: 1.4, opacity: .4 }, { blend: 2, name: 'Bokeh' }),
+        layer('mesh', { meMode: 3, meWire: h.R(.55, .8), meVar: .2, scale: h.R(.9, 1.7), relief: .45, microAmt: 0, bri: .55, shOp: .2, shDist: .01, shBlur: .03 }, { solid: '#8a8d93', mat: 'Anodized aluminium', name: 'Chain-link' })], fx: { bloom: .25, bloomThr: .7, vig: .3, grain: .09 } };
+    } },
+    picketFence: { name: 'Picket Fence', make(h) {
+      const sky = h.pick([PAL('Glacier'), PAL('Peach Sorbet'), PAL('Cotton Candy'), PAL('Sunset Boulevard'), h.pal('pastel')]), wood = h.chance(.6) ? Color.fromHexList('Whitewash', '9a938a,d9d3c8,f1ece2,fffdf8') : h.pick([PAL('Seafoam'), PAL('Terracotta'), h.pal('vivid')]);
+      return { palettes: [sky, wood, h.pick([PAL('Matcha'), PAL('Forest Mist')])], bg: palHex(sky, .6), layers: [layer('gradient', { gType: 0, palMode: 0, invert: 1, palOff: .15, palScale: .85 }, { name: 'Sky' }),
+        layer('noise', { nWarp: .5, nOct: 5, nContrast: 2.4, scale: 1.2, stretch: .6, opacity: .55, vBias: -.6, mask: 2, maskSize: .6, maskFeather: .7, maskInv: 1 }, { blend: 2, solid: '#ffffff', name: 'Clouds' }),
+        layer('ribbons', { rMode: 0, rCount: 3, rSpread: .25, rAmp: .3, rFreq: .8, oy: -.12, rShade: .5, relief: .3, lit: .4 }, { palette: 2, mat: 'Matte paper', name: 'Hills' }),
+        layer('mesh', { meMode: 5, meWire: h.R(.7, 1.3), meVar: .5, relief: .3, scale: h.R(.95, 1.3), oy: h.R(-.12, 0), palMode: 0, shOp: .3, shDist: .02, shBlur: .03 }, { palette: 1, mat: 'Matte paper', name: 'Fence' })], fx: { vig: .15, grain: .09 } };
+    } },
+    crossStitch: { name: 'Cross-Stitch', make(h) {
+      const lt = h.chance(.5), pal = h.pick([PAL('Retro Print'), PAL('Bauhaus'), PAL('Terracotta'), PAL('Cobalt & Clay'), h.pal('vivid')]);
+      if (lt) pal.stops.reverse().forEach((s, i, a) => s.p = i / (a.length - 1));
+      return { palettes: [pal], layers: [layer('stitch', { smMode: 0, smCount: h.R(48, 80), smFill: h.R(.4, .8), smCloth: .02, relief: .3, palMode: 0 }, { mat: 'Velvet', name: 'Sampler' })], fx: { vig: .22, grain: .05 } };
+    } },
+    fairIsle: { name: 'Fair Isle Knit', make(h) {
+      const pal = h.pick([PAL('Cobalt & Clay'), PAL('Blood Moon'), PAL('Forest Mist'), PAL('Nordic Dawn'), PAL('Rose Gold'), PAL('Indigo Dye'), h.pal('night')]);
+      return { palettes: [pal], layers: [layer('stitch', { smMode: 1, smCount: h.R(46, 74), smFill: h.R(.4, .8), smCloth: h.pick([.08, .2]), relief: .45, palMode: 0 }, { mat: 'Velvet', name: 'Knit' })], fx: { vig: .28, grain: .06 } };
+    } },
+    sashiko: { name: 'Sashiko & Quilt', make(h) {
+      const q = h.chance(.45), pal = q ? h.pal(h.pick(['vivid', 'pastel'])) : h.pick([PAL('Indigo Dye'), PAL('Indigo Dye'), PAL('Graphite'), PAL('Blood Moon'), h.pal('night')]);
+      return { palettes: [pal], layers: [layer('stitch', { smMode: q ? 3 : 2, smCount: h.R(45, 85), smPat: h.I(0, 2), smCloth: .16, relief: q ? .5 : .4, palMode: 0 }, { mat: 'Velvet', name: q ? 'Quilt' : 'Embroidery' })], fx: { vig: .3, grain: .06 } };
+    } },
+    pixelSprites: { name: 'Pixel Sprites', make(h) {
+      const pal = h.pick([PAL('Neon Tokyo'), PAL('Synthwave'), PAL('Electric Lime'), PAL('Retro Print'), h.pal('vivid')]); pal.stops[0].c = h.pick(['#07070d', '#0c0a18', '#0a0f14']);
+      return { palettes: [pal], bg: pal.stops[0].c, layers: [layer('arcade', { acMode: 0, acCells: h.R(60, 125), acFill: h.R(.65, 1), acGap: h.pick([0, .1, .16]), emit: .12, palMode: 0 }, { name: 'Sprites' })], fx: { bloom: h.R(.2, .4), bloomThr: .55, scan: h.chance(.5) ? .16 : 0, scanDensity: 270, vig: .3, grain: 0 } };
+    } },
+    arcadeMaze: { name: 'Arcade Maze', make(h) {
+      const pal = h.pick([PAL('Synthwave'), PAL('Neon Tokyo'), PAL('Indigo Dye'), h.pal('vivid')]); pal.stops[0].c = '#05050c';
+      return { palettes: [pal], bg: '#05050c', layers: [layer('arcade', { acMode: 1, acCells: h.R(70, 125), acFill: h.R(.7, 1), acGap: h.R(0, .5), emit: .3, palMode: 0 }, { name: 'Maze' })], fx: { bloom: h.R(.4, .7), bloomThr: .45, vig: .35, grain: .05, ca: h.R(0, .12) } };
+    } },
+    blockStack: { name: 'Block Stack', make(h) {
+      const pal = h.pick([PAL('Bauhaus'), PAL('Citrus Pop'), PAL('Retro Print'), PAL('Dragonfruit'), h.pal('vivid')]); pal.stops[0].c = '#0b0c12';
+      return { palettes: [pal], bg: '#0b0c12', layers: [layer('arcade', { acMode: 2, acCells: h.R(75, 130), acFill: h.R(.35, .65), acGap: .12, relief: .35, lit: .5, palMode: 0 }, { mat: 'Glossy plastic', name: 'Blocks' })], fx: { vig: .25, grain: .04, bloom: .1 } };
+    } },
+    pixelHills: { name: 'Pixel Hills', make(h) {
+      const pal = h.pick([PAL('Sunset Boulevard'), PAL('Midnight Aurora'), PAL('Nordic Dawn'), PAL('Lagoon'), PAL('Infrared'), PAL('Forest Mist'), h.pal('night')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('arcade', { acMode: 3, acCells: h.pick([90, 108, 135]), acFill: h.R(.5, .95), acGap: 0, palMode: 0 }, { name: 'Landscape' })], fx: { vig: .1, grain: 0 } };
+    } },
+    circuitBoard: { name: 'Circuit Board', make(h) {
+      const pal = h.pick([Color.fromHexList('Solder mask', '03130d,07301f,0d5a38,c8a24a,f6e3a1'), Color.fromHexList('Black PCB', '060709,12151b,2a3038,c08a3e,ffe2a0'), Color.fromHexList('Blue PCB', '030a1c,082150,0e3f8f,c9b26a,fff2c4'), h.pal('night'), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('circuit', { ciScale: h.R(1.1, 2.1), ciDensity: h.R(.46, .64), ciWidth: h.R(.8, 1.3), ciChips: h.R(.08, .32), ciFine: h.R(.4, 1), ciGlow: h.R(.2, 1), rot: h.pick([0, 0, 45]), relief: .22, lit: .75, emit: .1, palMode: 0 }, { mat: 'Satin', name: 'Board' })], fx: { bloom: h.R(.15, .35), bloomThr: .65, vig: .35, grain: .05 } };
+    } },
+    neuralNet: { name: 'Neural Net', make(h) {
+      const bg = h.pal('deep'), pal = h.pal('vivid'), md = h.pick([0, 0, 1]);
+      return { palettes: [bg, pal], bg: palHex(bg, 0), layers: [layer('gradient', { gType: 5, gPoints: 4, palScale: .55, palMode: 0 }, { name: 'Depth' }),
+        layer('neural', { nuMode: md, nuNode: h.R(.8, 1.5), nuWire: h.R(.8, 1.5), nuPulse: h.R(.6, 1.2), nuLayers: h.I(2, 3), scale: md ? h.R(.95, 1.1) : h.R(.8, 1.5), rot: md ? 0 : h.R(-30, 30), emit: .3, palOff: .2, palScale: .8, palMode: 0, drift: .4 }, { blend: 2, palette: 1, name: 'Network' })], fx: { bloom: h.R(.4, .7), bloomThr: .5, vig: .4, grain: .07 } };
+    } },
+    lightning: { name: 'Lightning', make(h) {
+      const sky = h.pick([PAL('Deep Space'), PAL('Nightshade'), PAL('Indigo Dye'), h.pal('deep')]), arc = h.pick([Color.fromHexList('Arc', '1a1050,5a48e8,b9b4ff,ffffff'), Color.fromHexList('Arc', '04304a,1b9bd8,a8ecff,ffffff'), Color.fromHexList('Arc', '3a0a4a,c23ad8,ffc0f4,ffffff'), Color.harmony({ hue: h.R(0, 360), type: 'Analogous', stops: 4, chroma: .2, lMin: .25, lMax: .98 })]), pl = h.chance(.35);
+      return { palettes: [sky, arc], bg: palHex(sky, 0), layers: [layer('noise', { nWarp: .6, nWarpIter: 2, nOct: 6, nContrast: 1.7, scale: h.R(.7, 1.1), stretch: .4, palScale: .5, palMode: 0, relief: .3, lit: .4 }, { mat: 'Matte paper', name: 'Storm cloud' }),
+        layer('bolt', { boMode: pl ? 1 : 0, boCount: pl ? h.I(2, 4) : h.pick([1, 1, 2, 3]), boBranch: h.I(5, 9), boJag: h.R(.8, 1.4), boWidth: h.R(1, 1.8), boGlow: h.R(.8, 1.3), rot: pl ? 0 : h.R(-20, 20), scale: pl ? 1 : 1.1, palMode: 0 }, { blend: 2, palette: 1, name: pl ? 'Arcs' : 'Bolt' })], fx: { bloom: h.R(.5, .9), bloomThr: .6, vig: .4, grain: .08 } };
+    } },
+    fire: { name: 'Fire', make(h) {
+      const pal = h.pick([PAL('Ember'), PAL('Ember'), PAL('Blood Moon'), Color.fromHexList('Gas flame', '02030c,0a1f6b,1f6be8,7fd4ff,ffffff'), h.pal('night')]); pal.stops[0].c = '#050103';
+      return { palettes: [pal], bg: '#050103', layers: [layer('elements', { elMode: 0, elForce: h.R(.8, 1.4), elDetail: h.R(.8, 1.5), elHeight: h.R(.75, 1.25), drift: .8, palMode: 0, emit: .15 }, { name: 'Flames' }),
+        layer('stars', { stDensity: .22, stSize: .7, stGlow: 1, stFlare: 0, stLayers: 2, scale: .8, stretch: -.4, palOff: .5, palScale: .5, palMode: 0, drift: .3 }, { blend: 8, name: 'Embers' })], fx: { bloom: h.R(.4, .7), bloomThr: .55, vig: .25, grain: .08 } };
+    } },
+    wind: { name: 'Wind', make(h) {
+      const lt = h.chance(.5), sky = lt ? h.pick([PAL('Glacier'), PAL('Peach Sorbet'), PAL('Opal'), h.pal('pastel')]) : h.pick([PAL('Midnight Aurora'), PAL('Indigo Dye'), h.pal('deep')]), pal = h.pal('vivid');
+      return { palettes: [sky, pal], bg: palHex(sky, .5), layers: [layer('gradient', { gType: 5, gPoints: 5, gNoise: .5, palScale: lt ? .5 : .7, palOff: lt ? .5 : 0, palMode: 0 }, { name: 'Air' }),
+        layer('elements', { elMode: 1, elForce: h.R(.7, 1.5), elDetail: h.R(.7, 1.3), elHeight: h.R(.5, 1), rot: h.R(-18, 18), drift: .6, palMode: 0, opacity: .92 }, { palette: 1, name: 'Gusts' })], fx: { vig: .18, grain: .1, bloom: lt ? 0 : .3 } };
+    } },
+    openWater: { name: 'Open Water', make(h) {
+      const pal = h.pick([PAL('Sunset Boulevard'), PAL('Ocean Depth'), PAL('Lagoon'), PAL('Midnight Aurora'), PAL('Nordic Dawn'), PAL('Coral Reef'), h.pal('night')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('elements', { elMode: 2, elForce: h.R(.7, 1.3), elDetail: h.R(.7, 1.3), elHeight: h.R(.75, 1.1), relief: .25, lit: .25, palMode: 0, drift: .5 }, { mat: 'Liquid', name: 'Sea' })], fx: { bloom: h.R(.2, .4), bloomThr: .75, vig: .25, grain: .08 } };
+    } },
+    earthStrata: { name: 'Earth Strata', make(h) {
+      const pal = h.pick([PAL('Terracotta'), PAL('Desert Dusk'), PAL('Sandstone'), PAL('Copper Patina'), PAL('Rose Gold'), h.pal('vivid')]);
+      if (h.chance(.3)) return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('cells', { cMode: 0, scale: h.R(.9, 1.6), cEdge: h.R(.03, .06), cSeam: .95, cBevel: .14, cCoh: .9, cVar: .3, warp: .22, warpScale: 5, relief: .6, palOff: .3, palScale: .5, palMode: 0 }, { mat: 'Clay', name: 'Cracked earth' })], fx: { vig: .35, grain: .12 } };
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('elements', { elMode: 3, elForce: h.R(.4, 1.2), elDetail: h.R(.7, 1.3), rot: h.R(-14, 14), relief: .35, palMode: 0 }, { mat: 'Matte paper', name: 'Strata' })], fx: { vig: .25, grain: .1 } };
+    } },
+    heartEcho: { name: 'Heart Echo', make(h) {
+      const pal = h.pick([PAL('Dragonfruit'), PAL('Peach Sorbet'), PAL('Infrared'), PAL('Rose Gold'), PAL('Vaporwave'), h.pal('vivid')]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('gradient', { gType: 6, gSteps: h.I(9, 18), gNoise: h.chance(.3) ? h.R(.1, .25) : 0, scale: h.R(.55, 1), invert: h.chance(.5) ? 1 : 0, palScale: h.R(1, 2), relief: .6, lit: .75, rot: h.pick([0, 0, 0, -12, 12]) }, { mat: h.pick(['Matte paper', 'Satin', 'Glossy plastic']), name: 'Hearts' })], fx: { vig: .22, grain: .1 } };
+    } },
+    candyHearts: { name: 'Candy Hearts', make(h) {
+      const pal = h.pick([PAL('Candy Shop'), PAL('Dragonfruit'), PAL('Cotton Candy'), PAL('Peach Sorbet'), h.pal('pastel'), h.pal('vivid')]), bg = palHex(pal, h.pick([0, .5, 1])), glass = h.chance(.3);
+      const hearts = (sc, sz) => layer('shapes', { sShape: 10, sSize: sz, sSizeVar: .35, sSoft: 0, sLayers: 1, sFill: .8, sJitter: .8, sRotVar: .16, sAlphaVar: 0, sCoh: .15, scale: sc, relief: .6, sss: .4, shOp: .28, shDist: .012, shBlur: .025, microAmt: 0, cavity: 0 }, { mat: glass ? 'Pearl' : h.pick(['Glossy plastic', 'Rubber', 'Ceramic glaze']), name: 'Hearts' });
+      return { palettes: [pal], bg, layers: [hearts(h.R(.7, 1), .9), hearts(h.R(1.2, 1.9), 1)], fx: { vig: .15, grain: .06, bloom: .08 } };
+    } },
+    heartbeat: { name: 'Heartbeat', make(h) {
+      const pal = h.pick([Color.fromHexList('Monitor', '021008,0a5a32,2ee88a,eafff4'), Color.fromHexList('Pulse', '12020a,8a0f3a,ff3b6b,ffe6ec'), PAL('Neon Tokyo'), Color.harmony({ hue: h.R(0, 360), type: 'Analogous', stops: 4, chroma: .2, lMin: .08, lMax: .96 })]);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('stripes', { lnMode: 1, lnDuty: .035, scale: h.R(.5, .8), lnVar: 0, opacity: .18, palOff: -.05, palMode: 0 }, { name: 'Grid' }),
+        layer('gradient', { gType: 6, scale: h.R(.9, 1.2), gSteps: 0, invert: 1, palScale: .45, palMode: 0, opacity: h.R(.25, .5), ox: h.R(-.3, .3) }, { blend: 2, name: 'Heart glow' }),
+        layer('bolt', { boMode: 2, boCount: h.I(2, 3), boWidth: h.R(1.2, 2), boGlow: h.R(.8, 1.3), boJag: .6, oy: h.R(-.1, 0), palMode: 0, emit: .3 }, { blend: 2, name: 'Trace' })], fx: { bloom: h.R(.5, .8), bloomThr: .5, vig: .35, grain: .07 } };
     } }
   };
 

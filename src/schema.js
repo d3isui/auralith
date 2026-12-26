@@ -105,7 +105,7 @@ const MAT_KEYS = ['lit', 'relief', 'rough', 'metal', 'spec', 'coat', 'irid', 'ir
 
 const TYPES = {
   gradient: { name: 'Gradient', desc: 'Linear, radial, conic and mesh gradients', params: [
-    ps('gType', 'Type', ['Linear', 'Radial', 'Conic', 'Diamond', 'Reflected', 'Mesh'], 5),
+    ps('gType', 'Type', ['Linear', 'Radial', 'Conic', 'Diamond', 'Reflected', 'Mesh', 'Heart'], 5),
     pi('gPoints', 'Mesh points', 2, 12, 6, { show: p => p.gType == 5 }),
     pf('gSharp', 'Mesh sharpness', 1, 6, 2.6, { show: p => p.gType == 5 }),
     pf('gNoise', 'Distortion', 0, 1, 0, { r: [0, .5] }), pf('gNoiseScale', 'Distortion scale', .2, 8, 1.5, { log: true }),
@@ -146,7 +146,7 @@ const TYPES = {
     pf('tGrad', 'Inner gradient', -1, 1, 0, { r: [-.3, .3] }), pf('tShade', 'Cube shading', 0, 1, .6, { show: p => p.tPattern == 7 }),
     pf('tDrop', 'Drop-out', 0, 1, 0, { r: [0, .3] }), pf('tSeam', 'Gap darkness', 0, 1, .6), pb('tCut', 'Transparent gaps', 0)] },
   shapes: { name: 'Scatter Shapes', desc: 'Bokeh discs, rings, confetti and floating geometry', alpha: true, params: [
-    ps('sShape', 'Shape', ['Circle', 'Ring', 'Square', 'Triangle', 'Hexagon', 'Star', 'Cross', 'Line', 'Diamond'], 0),
+    ps('sShape', 'Shape', ['Circle', 'Ring', 'Square', 'Triangle', 'Hexagon', 'Star', 'Cross', 'Line', 'Diamond', 'Paw print', 'Heart', 'Moon', 'Cloud'], 0),
     pf('sSize', 'Size', .05, 1.6, .7, { r: [.3, 1.2] }), pf('sSizeVar', 'Size variation', 0, 1, .6), pf('sSoft', 'Softness', 0, 1, .05, { r: [0, .6] }),
     pi('sLayers', 'Depth layers', 1, 5, 3), pf('sDepth', 'Depth blur', 0, 1, .5), pf('sJitter', 'Scatter', 0, 1, 1), pf('sFill', 'Density', 0, 1, .6, { r: [.25, .8] }),
     pf('sRot', 'Rotation', -180, 180, 0, { deg: true, unit: '°' }), pf('sRotVar', 'Rotation variation', 0, 1, 0),
@@ -181,6 +181,46 @@ const TYPES = {
     pf('sgSpread', 'Spread', .1, 2, 1), pf('sgWidth', 'Line width', .2, 8, 1, { log: true }), pf('sgGlow', 'Glow', 0, 2, .3),
     pf('sgFocus', 'Centre focus', 0, 3, 1), pf('sgCoh', 'Line coherence', 0, 1, .12, { r: [.04, .3] }), pf('sgDetail', 'Detail', 0, 1.5, .5),
     pb('sgRidge', 'Ridges only', 0), pf('sgOcc', 'Occlusion', 0, 1, 1)] },
+  dither: { name: 'Dither', desc: 'Pixel-art shading: a smooth field broken into ordered dots', params: [
+    ps('dField', 'Field', ['Horizon', 'Glow', 'Clouds', 'Waves', 'Planet'], 0), ps('dMatrix', 'Pattern', ['Bayer 2×2', 'Bayer 4×4', 'Bayer 8×8', 'Scattered', 'Clustered dots'], 1),
+    pf('dCells', 'Pixels across height', 20, 540, 135, { log: true, r: [72, 216] }), pi('dLevels', 'Colour levels', 2, 12, 4), pf('dContrast', 'Contrast', .3, 3, 1, { r: [.8, 1.4] }), pf('dBias', 'Brightness', -.5, .5, 0, { r: [-.12, .12] }),
+    pf('dFScale', 'Field scale', .2, 5, 1, { log: true, r: [.6, 1.8] }), pf('dGap', 'Pixel gap', 0, .8, 0, { norand: true }), pb('dRound', 'Round pixels', 0), pb('dCut', 'Transparent darks', 0)] },
+  polygon: { name: 'Polygon', desc: 'Nested, twisting and overlapping polygons', params: [
+    ps('gyMode', 'Mode', ['Nested whirl', 'Tunnel', 'Rosette'], 0), pi('gySides', 'Sides', 3, 12, 6, { r: [3, 8] }), pi('gyRings', 'Count', 2, 60, 28, { r: [10, 48] }),
+    pf('gyTwist', 'Twist', -60, 60, 8, { deg: true, unit: '°', r: [3, 16] }), pf('gyAlt', 'Alternate colours', 0, 1, .35), pf('gyVar', 'Colour variation', 0, 1, 0, { r: [0, .3] }), pf('gyLine', 'Outline', 0, 1, 0, { r: [0, .4] })] },
+  veins: { name: 'Veins', desc: 'Leaf venation, marble veining and capillary networks', params: [
+    ps('vnMode', 'Mode', ['Leaf', 'Marble', 'Capillaries'], 0), pf('vnDensity', 'Density', .3, 4, 1, { log: true, r: [.6, 1.8] }), pf('vnWidth', 'Vein width', .2, 4, 1, { log: true, r: [.6, 1.7] }),
+    pi('vnLevels', 'Branching', 1, 4, 3), pf('vnWarp', 'Wander', 0, 1, .4), pf('vnVar', 'Colour variation', 0, 1, .6), pb('vnSink', 'Engraved', 0), pb('vnCut', 'Transparent ground', 0)] },
+  carpet: { name: 'Carpet', desc: 'Knotted rugs, kilims and shag pile', params: [
+    ps('rgStyle', 'Style', ['Medallion', 'Kilim', 'Lattice', 'Shag'], 0), pf('rgKnots', 'Knots across height', 40, 500, 170, { log: true, r: [110, 240] }), pf('rgMotif', 'Motif scale', .3, 4, 1, { log: true, r: [.7, 1.5] }),
+    pi('rgColors', 'Yarn colours', 2, 9, 6), pf('rgPile', 'Pile depth', 0, 1, .6), pf('rgVar', 'Yarn variation', 0, 1, .5), pf('rgWear', 'Wear', 0, 1, .15, { r: [0, .4] })] },
+  transit: { name: 'Transit Map', desc: 'Subway lines with stations and interchanges', alpha: true, params: [
+    pi('trLines', 'Lines', 1, 14, 8), pf('trWidth', 'Line width', .3, 3, 1, { log: true, r: [.7, 1.4] }), pf('trWander', 'Wander', 0, 1, .6), pf('trRound', 'Corner radius', 0, 2, .8, { r: [.4, 1.4] }),
+    pf('trStops', 'Stations', 0, 1, .55), pf('trCasing', 'Crossing gap', 0, 1, .35)] },
+  cans: { name: 'Cans', desc: 'Drink-can lids, stacked cans and crumpled metal', alpha: true, params: [
+    ps('cnMode', 'Mode', ['Lids', 'Stacked', 'Crumpled'], 0), pf('cnCoh', 'Colour coherence', 0, 1, .4), pf('cnTurn', 'Turn / stagger', 0, 1, 1), pf('cnTab', 'Tab colour / shine', 0, 1, .7)] },
+  windows: { name: 'Windows', desc: 'Lit façades, night skylines and light falling through panes', params: [
+    ps('wdMode', 'Mode', ['Façade', 'Skyline', 'Window light'], 0), pf('wdLit', 'Lights on', 0, 1, .4), pf('wdGap', 'Spacing', .05, .8, .32, { r: [.2, .5] }), pf('wdFrame', 'Frame', 0, 2, .8), pf('wdCurtain', 'Blinds / softness', 0, 1, .6),
+    pf('wdVar', 'Variation', 0, 1, .7), pi('wdLayers', 'Skyline depth', 1, 5, 4, { show: p => p.wdMode == 1 })] },
+  textile: { name: 'Woven Textile', desc: 'Houndstooth, gingham, tartan, herringbone, argyle and basket weave', params: [
+    ps('txWeave', 'Weave', ['Houndstooth', 'Gingham', 'Tartan', 'Herringbone', 'Argyle', 'Basket'], 0), pi('txThreads', 'Threads', 2, 48, 8, { r: [4, 28] }), pf('txThread', 'Thread depth', 0, 1, .5), pf('txVar', 'Yarn variation', 0, 1, .4), pf('txLow', 'Dark yarn colour', 0, .8, .05, { r: [0, .2] })] },
+  wood: { name: 'Wood', desc: 'Wood grain, planks, chevron parquet and tree rings', params: [
+    ps('woMode', 'Cut', ['Solid board', 'Planks', 'Chevron parquet', 'Tree rings'], 0), pf('woRings', 'Ring density', .3, 4, 1, { log: true, r: [.6, 1.7] }), pf('woFigure', 'Figure', 0, 2, 1, { r: [.5, 1.5] }), pf('woContrast', 'Grain contrast', 0, 1.6, 1, { r: [.7, 1.2] }),
+    pf('woFibre', 'Fibres & pores', 0, 1.5, .8), pf('woKnots', 'Knots / checks', 0, 1, .2, { r: [0, .5] }), pf('woPlank', 'Board size', .3, 3, 1, { log: true, show: p => p.woMode == 1 || p.woMode == 2 }), pf('woTone', 'Board variation', 0, 1, .5), pf('woGap', 'Joint width', 0, 2, .5)] },
+  mesh: { name: 'Mesh & Fence', desc: 'Woven wire, perforated and expanded metal, chain-link, chainmail and pickets', alpha: true, params: [
+    ps('meMode', 'Type', ['Woven wire', 'Perforated plate', 'Expanded metal', 'Chain-link', 'Chainmail', 'Picket fence'], 0), pf('meWire', 'Thickness', .3, 2.2, 1, { log: true, r: [.6, 1.5] }), pf('meVar', 'Colour variation', 0, 1, .4)] },
+  stitch: { name: 'Stitch', desc: 'Cross-stitch, fair-isle knit, sashiko embroidery and quilting', params: [
+    ps('smMode', 'Technique', ['Cross-stitch', 'Knit', 'Sashiko', 'Quilted'], 0), ps('smPat', 'Embroidery pattern', ['Linked circles', 'Sea waves', 'Diamond lattice'], 0, { show: p => p.smMode == 2 }), pf('smCount', 'Stitches across height', 20, 160, 60, { log: true, r: [40, 90] }), pf('smFill', 'Motif density', 0, 1, .6), pf('smCloth', 'Cloth colour', 0, 1, .06, { norand: true })] },
+  arcade: { name: 'Arcade', desc: 'Pixel sprites, mazes, stacked blocks and pixel landscapes', params: [
+    ps('acMode', 'Scene', ['Sprites', 'Maze', 'Blocks', 'Pixel hills'], 0), pf('acCells', 'Pixels across height', 24, 240, 90, { log: true, r: [70, 135] }), pf('acFill', 'Density', 0, 1, .7, { r: [.4, .9] }), pf('acGap', 'Pixel gap', 0, .6, .08, { r: [0, .2] }), pb('acCut', 'Transparent background', 0)] },
+  circuit: { name: 'Circuit', desc: 'Board traces, solder pads and chips', params: [
+    pf('ciScale', 'Trace scale', .3, 4, 1, { log: true, r: [.7, 1.6] }), pf('ciDensity', 'Trace density', .1, .95, .55, { r: [.42, .7] }), pf('ciWidth', 'Trace width', .4, 2.5, 1, { log: true, r: [.7, 1.4] }), pf('ciChips', 'Chips', 0, 1, .2, { r: [0, .4] }), pf('ciFine', 'Fine traces', 0, 1, .7), pf('ciGlow', 'Signal glow', 0, 1, .5)] },
+  neural: { name: 'Neural Network', desc: 'Linked nodes with signals passing between them', alpha: true, params: [
+    ps('nuMode', 'Layout', ['Web', 'Layered'], 0), pf('nuNode', 'Node size', .3, 3, 1, { log: true, r: [.7, 1.6] }), pf('nuWire', 'Link width', .3, 4, 1, { log: true, r: [.7, 1.6] }), pf('nuPulse', 'Signals', 0, 1.5, .8), pi('nuLayers', 'Depth', 1, 3, 2, { show: p => p.nuMode == 0 })] },
+  bolt: { name: 'Electricity', desc: 'Lightning, plasma arcs and heartbeat traces', alpha: true, params: [
+    ps('boMode', 'Type', ['Lightning', 'Plasma arcs', 'Heartbeat'], 0), pi('boCount', 'Count', 1, 4, 1), pi('boBranch', 'Branches', 0, 9, 6, { show: p => p.boMode == 0 }), pf('boJag', 'Jaggedness', 0, 2.5, 1, { r: [.6, 1.5] }), pf('boWidth', 'Width', .3, 5, 1, { log: true, r: [.8, 1.8] }), pf('boGlow', 'Glow', 0, 2, 1, { r: [.6, 1.3] })] },
+  elements: { name: 'Elements', desc: 'Fire, wind, water and earth', params: [
+    ps('elMode', 'Element', ['Fire', 'Wind', 'Water', 'Earth'], 0), pf('elForce', 'Force', 0, 2, 1, { r: [.5, 1.4] }), pf('elDetail', 'Detail', .3, 4, 1, { log: true, r: [.7, 1.6] }), pf('elHeight', 'Height / depth', .1, 1.6, .8, { r: [.5, 1] })] },
   graph: { name: 'Node Graph', desc: 'Your own generator, wired from source, math and domain nodes', graph: true, params: [] }
 };
 for (const t in TYPES) {

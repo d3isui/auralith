@@ -336,6 +336,7 @@ G gen(vec2 p){
   else if(t==2)v=atan(q.x,-q.y)/TAU+.5;
   else if(t==3)v=abs(q.x)+abs(q.y);
   else if(t==4)v=abs(q.y)*2.;
+  else if(t==6){vec2 u=q*1.25;u.x=abs(u.x);u.y+=.5;float d=u.y+u.x>1.?length(u-vec2(.25,.75))-.35355:sqrt(min(dot(u-vec2(0.,1.),u-vec2(0.,1.)),dot(u-.5*max(u.x+u.y,0.),u-.5*max(u.x+u.y,0.))))*sign(u.x-u.y);v=.45+d*.9;}
   else{
     float ws=0.,vs=0.;int n=int(p_gPoints+.5);
     n=min(n,12);for(int i=0;i<n;i++){float fi=float(i);
@@ -345,7 +346,7 @@ G gen(vec2 p){
       ws+=w;vs+=w*fract(fi*.6180339+gSd.z*.013);}
     v=clamp((vs/ws-.5)*1.5+.5,0.,1.);
   }
-  if(p_gSteps>=2.){float s=floor(p_gSteps);v=min(floor(clamp(v,0.,1.)*s),s-1.)/(s-1.);}
+  if(p_gSteps>=2.){float s=floor(p_gSteps);float t=clamp(v,0.,1.)*s;float w=clamp(fwidth(t)*1.2,1e-4,.5);float i=floor(t);v=min(i+smoothstep(1.-w,1.,t-i)*step(i,s-1.5),s-1.)/(s-1.);}
   return G(v,clamp(v,0.,1.),1.,1.);
 }`;
 
@@ -543,6 +544,11 @@ float shapeD(vec2 q,float r,int s){
   if(s==5)return sdStar(q,r,.45);
   if(s==6)return min(sdBox(q,vec2(r,r*.28)),sdBox(q,vec2(r*.28,r)));
   if(s==7)return sdBox(q,vec2(r,r*.06*(1.+p_sRing*4.)))-r*.02;
+  if(s==9){vec2 u=q/r;u.y+=.12;float d=smin(length((u-vec2(0.,-.18))/vec2(1.12,.92))-.40,min(length(u-vec2(-.26,-.40)),length(u-vec2(.26,-.40)))-.21,.16);
+    u.x=abs(u.x);d=min(d,length(rot(-.18)*(u-vec2(.235,.62))/vec2(.82,1.15))*.92-.215);d=min(d,length(rot(-.5)*(u-vec2(.62,.22))/vec2(.80,1.12))*.92-.19);return d*r;}
+  if(s==10){vec2 u=q/(r*1.05);u.x=abs(u.x);u.y+=.55;u*=.86;float d=u.y+u.x>1.?length(u-vec2(.25,.75))-.35355:sqrt(min(dot(u-vec2(0.,1.),u-vec2(0.,1.)),dot(u-.5*max(u.x+u.y,0.),u-.5*max(u.x+u.y,0.))))*sign(u.x-u.y);return d*r*1.2;}
+  if(s==11)return max(length(q)-r*.92,r*.80-length(q-vec2(.46,.20)*r));
+  if(s==12){vec2 u=q/r;float d=smin(length(u-vec2(-.12,.16))-.44,length(u-vec2(.40,.02))-.33,.10);d=smin(d,length(u-vec2(-.58,-.06))-.28,.10);d=smin(d,sdBox(u-vec2(-.02,-.21),vec2(.62,.02))-.13,.06);return d*r;}
   return (abs(q.x)+abs(q.y))*.7071-r*.7;
 }
 G gen(vec2 p){
