@@ -270,6 +270,16 @@ const TYPES = {
     ps('crmMode', 'Form', ['Mercury beads', 'Tubes', 'Foil balloons', 'Ripples', 'Hot-rod trim'], 0), pf('crmDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.35] }), pf('crmFlow', 'Flow', 0, 2, 1, { r: [.6, 1.4], tip: 'Drop size, pipe width, foil crinkle, ripple height or how much the trim curves' })] },
   mica: { name: 'Mica Powder', desc: 'Shimmering pigment in resin, thrown in the air, pressed in pans and layered in soap', params: [
     ps('miMode', 'Use', ['Resin swirl', 'Powder burst', 'Petri blooms', 'Pigment pans', 'Layered soap'], 0), pf('miGrain', 'Flake fineness', .5, 2, 1, { log: true, r: [.8, 1.25] }), pf('miSpark', 'Sparkle', 0, 2, 1, { r: [.6, 1.5] }), pf('miFlow', 'Flow', 0, 2, 1, { r: [.6, 1.4], tip: 'Stirring, spread or mess, depending on the use' })] },
+  fasten: { name: 'Fasteners', desc: 'Zippers, buttons, snaps, screws, nails and riveted metal', alpha: true, params: [
+    ps('fsMode', 'Fastener', ['Zippers', 'Buttons', 'Snaps', 'Screws', 'Nails', 'Rivets'], 0), pf('fsDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.35] }), pf('fsMess', 'Mess', 0, 1.6, .9, { r: [.4, 1.2], tip: 'Open zips, scattered pieces, popped snaps, dents and weathering' })] },
+  flooring: { name: 'Flooring', desc: 'Patterned tile, linoleum, yoga mats, nap mats and nested squares', params: [
+    ps('foMode', 'Floor', ['Patterned tile', 'Linoleum', 'Yoga mats', 'Nap mats', 'Nested squares'], 0), pf('foDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.35] }), pf('foWear', 'Wear and wrinkles', 0, 1.6, .7, { r: [.3, 1.1] })] },
+  tabletop: { name: 'Tabletop', desc: 'Cookies, blue-and-white china, disks and game pads', alpha: true, params: [
+    ps('tbMode', 'Things', ['Cookies', 'Fine china', 'Disks', 'Game pads'], 0), pf('tbDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.35] })] },
+  wild: { name: 'Sand, Hair and Horn', desc: 'Raked sand, whiskers on fur, flowing hair, horns and tusks', alpha: true, params: [
+    ps('wdMode', 'Material', ['Raked sand', 'Whiskers', 'Hair', 'Horns', 'Tusks'], 0), pf('wdDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.35] }), pf('wdFlow', 'Flow and texture', 0, 1.6, 1, { r: [.6, 1.3], tip: 'Bend of the sand lines, whiskers and hair; depth of the ridges and cracks' })] },
+  showtime: { name: 'Showtime', desc: 'Marquee bulbs, avant-garde geometry, a neon beach strip, hazard armour and energy blades', alpha: true, params: [
+    ps('swMode', 'Scene', ['Marquee', 'Avant-garde', 'Neon coast', 'Hazard armour', 'Energy blades'], 0), pf('swDense', 'Density', .4, 2.2, 1, { log: true, r: [.75, 1.35] }), pf('swGlow', 'Glow / wear', 0, 1.8, .9, { r: [.5, 1.3] })] },
   graph: { name: 'Node Graph', desc: 'Your own generator, wired from source, math and domain nodes', graph: true, params: [] }
 };
 for (const t in TYPES) {
