@@ -17,7 +17,7 @@ uniform vec4 u_view[3];
 uniform vec3 u_lk;uniform vec3 u_lkC;uniform vec3 u_lf;uniform vec3 u_lfC;uniform vec3 u_ambC;
 uniform vec4 u_env;
 uniform int u_blend;uniform ivec4 u_ev;
-float P[96];vec4 gMod;vec3 gSd;float gZ;float gSoft;float gPx;int gEval;vec2 fQ0;vec2 fGr;float fH0;
+float P[96];vec4 gMod;vec3 gSd;float gZ;float gSoft;float gPx;int gEval;/* optional second colour for clean flat edges: value and blend */float gV2;float gMx;vec2 fQ0;vec2 fGr;float fH0;
 const float PI=3.14159265;const float TAU=6.2831853;
 struct G{float v;float h;float a;float o;};
 `;
@@ -247,20 +247,20 @@ void main(){
   gPx=1./(u_res.y*u_view[0].x*max(p_scale,1e-3));
   int mt=int(p_micro+.5);if(p_microAmt<=0.)mt=0;
   const float e=.0014;
-  G g=G(0.,0.,0.,1.);float hh[5];float sA=0.;
+  G g=G(0.,0.,0.,1.);float hh[5];float sA=0.;float bV2=0.,bMx=0.;
   hh[0]=0.;hh[1]=0.;hh[2]=0.;hh[3]=0.;hh[4]=0.;
   vec2 so=p_shDist*vec2(cos(p_shAng),sin(p_shAng))/u_view[0].x;
   for(int k=0;k<u_ev.x;k++){
     int id=(u_ev.w>0&&k==u_ev.x-1)?5:k;
     vec2 off=id==1?vec2(e,0.):id==2?vec2(0.,e):id==3?vec2(-e,0.):id==4?vec2(0.,-e):id==5?-so:vec2(0.);
     gSoft=id==5?p_shBlur/max(p_scale,1e-3):0.;gEval=id;
-    G gi=genAt(pv+off);
-    if(id==0)g=gi;
+    gMx=0.;G gi=genAt(pv+off);
+    if(id==0){g=gi;bV2=gV2;bMx=gMx;}
     if(id==5)sA=gi.a;else hh[id]=heightOf(gi,pv+off,mt);
   }
   gSoft=0.;
   vec3 dst=texelFetch(u_dst,ivec2(gl_FragCoord.xy),0).rgb;
-  vec3 alb=paletteAt(g.v)*g.o;
+  vec3 alb=paletteAt(g.v);if(bMx>0.)alb=mix(alb,paletteAt(bV2),bMx);alb*=g.o;
   vec3 col=alb;
   if(u_ev.y>0){
     float h0=hh[0];

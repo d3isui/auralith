@@ -282,6 +282,10 @@ const TYPES = {
     ps('swMode', 'Scene', ['Marquee', 'Avant-garde', 'Neon coast', 'Hazard armour', 'Energy blades'], 0), pf('swDense', 'Density', .4, 2.2, 1, { log: true, r: [.75, 1.35] }), pf('swGlow', 'Glow / wear', 0, 1.8, .9, { r: [.5, 1.3] })] },
   brutal: { name: 'Brutalism', desc: 'Raw concrete towers, coffers, stairs and drums, plus loud neo-brutalist graphics and type', alpha: true, params: [
     ps('brMode', 'Form', ['Tower block', 'Monoliths', 'Waffle ceiling', 'Stacked dwellings', 'Stairs', 'Ribbed drums', 'Neo-brutalist cards', 'Huge type'], 0), pf('brDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.35] }), pf('brWear', 'Weathering', 0, 1.8, .8, { r: [.4, 1.3], tip: 'Water stains and pits in the concrete, outline weight on the cards, worn ink on the type' })] },
+  aero: { name: 'Frutiger Aero', desc: 'Meadows, glossy bubbles, sunlit water, reef fish, ribbons of light and dew', alpha: true, params: [
+    ps('aeMode', 'Scene', ['Meadow', 'Glossy orbs', 'Sunlit water', 'Reef fish', 'Light ribbons', 'Dewy leaf'], 0), pf('aeDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.35] }), pf('aeFill', 'Amount', 0, 1, 1, { r: [.6, 1], show: p => p.aeMode == 1 }), pf('aeGel', 'Gel instead of glass', 0, 1, .5, { show: p => p.aeMode == 1 })] },
+  metro: { name: 'Frutiger Metro', desc: 'Flat, bright vector art: flourishes, rings, arrows, skylines and speakers', alpha: true, params: [
+    ps('mtMode', 'Motif', ['Flourishes', 'Rings', 'Arrows', 'Skyline', 'Sound'], 0), pf('mtDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.35] })] },
   graph: { name: 'Node Graph', desc: 'Your own generator, wired from source, math and domain nodes', graph: true, params: [] }
 };
 for (const t in TYPES) {

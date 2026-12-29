@@ -122,6 +122,11 @@ const Model = (() => {
   /* raw concrete: shadow, dark, mid, pale, then the colour of a lit window */
   const beton = h => hexPal(h, [['Beton brut', '121316,45464a,86847f,bcb8af,ffd48a'], ['Overcast', '0f1216,3c444d,7b858e,b4bcc2,ffe3b0'], ['Warm cast', '17120f,51453c,96857a,cdbdae,ffc36a'], ['Rose aggregate', '180f12,59434a,a3868a,dcc2bd,ffd9a0'], ['Sodium night', '08090d,262a33,535a66,8b929d,ff9a3a'], ['Red oxide', '160a08,5a2a20,a45a44,d99a80,ffe0a8']]);
   const brutalSky = h => hexPal(h, [['Flat grey', '9aa3aa,c4cacd,dfe1de'], ['Hard blue', '1f4f9a,4f8fd0,b8d8ea'], ['Smog', 'b88a5a,dcb98a,f0dcb8'], ['Late sun', '7a3a5a,e07a5a,ffc88a'], ['Oxblood', '4a0f14,a8281f,e8603a'], ['Green dusk', '1c3a34,5f8f78,cfdcb0']]);
+  const aeroSky = h => hexPal(h, [['Clear day', '1f7fd6,5fb8f0,b9e6fb,f4fcff'], ['Mint morning', '1c9fb0,6fd8cf,c6f4e6,f8fffb'], ['Azure', '0f5fc0,2fa4ee,9adcfa,effaff'], ['Lagoon sky', '0e8fb8,4cc9e0,b4f0ee,f6fffd']]);
+  const grass = h => hexPal(h, [['Spring grass', '0c3d0a,2f8f14,6fc928,b8ec4a,ffffff'], ['Clover', '063a1c,16803a,4fc25a,a8ea7a,ffffff'], ['Lime lawn', '1c4a06,559a0c,9ad81c,d8f55a,ffffff']]);
+  const gels = h => hexPal(h, [['Gel buttons', '0a6fd0,12b4e8,2fd08a,a4e02a,ffc21f,ffffff'], ['Aqua gel', '0554b8,1490f0,2fd0e8,5fe8c0,b4f29a,ffffff'], ['Fruit gel', 'd8186a,ff5a3c,ffa81f,a8d81f,1fb8d8,ffffff']]);
+  const metroPal = h => hexPal(h, [['Metro bright', '16202c,00a6e0,8cc81e,ff8a00,ec1c7c,7a3fc0,ffffff'], ['Metro candy', '1c1830,ff4f9a,ffb81f,3fc8d8,8f5fe0,a8d82f,ffffff'], ['Metro fresh', '10281e,2fb04a,b4d81c,00b0c8,ffc81e,ff6a2a,ffffff'], ['Metro sunset', '2a1420,f0402a,ff8a1f,ffc83a,e02f7a,3f8fd8,ffffff'], ['Metro sky', '0e2236,1f8fe0,5fc8f0,b4e03a,ffa81f,f04f7a,ffffff']]);
+  const metroBack = h => hexPal(h, [['White fade', 'ffffff,eef6fb,d4e8f4'], ['Lime fade', 'fbffe8,e2f4a8,b8e05a'], ['Sky fade', 'f4fcff,bfe8fa,6fc4ee'], ['Peach fade', 'fff8ee,ffe0b8,ffb070'], ['Pink fade', 'fff4f9,ffd0e4,ff96c0'], ['Night fade', '3a2a6a,221848,120c2a']]);
   const RECIPES = {
     silkDunes: { name: 'Silk Dunes', make(h) {
       const pal = h.pal(h.pick(['night', 'vivid', 'vivid']));
@@ -1191,6 +1196,67 @@ const Model = (() => {
     brutalType: { name: 'Brutal Type', make(h) {
       const pal = hexPal(h, [['Red poster', '0c0b0b,5a1410,e8301c,b9b2a4,f0eadb'], ['Hazard', '0c0c0a,5a4a05,ffd400,a8a79c,f2f0e6'], ['Ultramarine', '08090f,14207a,2f48ff,aeb2bd,f0f0ea'], ['Concrete print', '0f0f10,3a3a3c,e85a1f,a09d96,dad6cc'], ['Acid green', '090b08,2c4a08,b4f01a,a6aa9c,eef0e4'], ['Pink slip', '0d090b,6a1238,ff4f94,b8a9ac,f5e9e6']]);
       return { palettes: [pal], bg: palHex(pal, 1), layers: [layer('brutal', { brMode: 7, brDense: h.R(.7, 1.5), brWear: h.R(.2, 1.3), rot: h.pick([0, 0, 0, 90, h.R(-14, 14)]), palMode: 0 }, { name: 'Type' })], fx: { vig: .06, grain: .13 } };
+    } },
+    /* ---- frutiger aero and frutiger metro ---- */
+    aeroMeadow: { name: 'Aero Meadow', make(h) {
+      const sky = aeroSky(h), pal = grass(h), film = gels(h), sx = h.R(-.6, .6);
+      return { palettes: [sky, pal, film], bg: palHex(sky, .5), layers: [layer('gradient', { gType: 0, palMode: 0, invert: 1, palScale: .85, gNoise: .05 }, { name: 'Sky' }),
+        layer('noise', { nWarp: .5, nOct: 6, nContrast: 1.9, scale: h.R(.9, 1.5), stretch: h.R(.8, 1.6), cut: 1, cutLevel: .62, cutSoft: .16, opacity: .8, drift: .3 }, { solid: '#ffffff', name: 'Clouds' }),
+        layer('gradient', { gType: 1, opacity: .85, mask: 1, maskSize: h.R(.02, .06), maskFeather: h.R(.35, .6), maskX: sx, maskY: h.R(.22, .38) }, { blend: 2, solid: '#fffbe0', name: 'Sun' }),
+        layer('aero', { aeMode: 0, aeDense: h.R(.8, 1.4), scale: h.R(.95, 1.15), palMode: 0, relief: .08, lit: .2, drift: .4 }, { palette: 1, name: 'Meadow' }),
+        layer('aero', { aeMode: 1, aeDense: h.R(.8, 1.2), aeGel: 0, scale: h.R(1, 1.4), opacity: .9, aeFill: h.R(.22, .42), palMode: 0, relief: .04, lit: .1, drift: .5 }, { palette: 2, name: 'Bubbles' })], fx: { bloom: h.R(.2, .4), bloomThr: .8, sat: 1.08, vig: .05, grain: .02 } };
+    } },
+    aeroOrbs: { name: 'Glossy Orbs', make(h) {
+      const sky = aeroSky(h), pal = gels(h);
+      return { palettes: [sky, pal], bg: palHex(sky, .5), layers: [layer('gradient', { gType: h.pick([0, 1]), palMode: 0 }, { name: 'Glow' }),
+        layer('aero', { aeMode: 4, aeDense: h.R(.4, .9), opacity: .55, rot: h.R(-30, 30), palMode: 0, drift: .3 }, { palette: 1, name: 'Light ribbons' }),
+        layer('aero', { aeMode: 1, aeDense: h.R(.8, 1.3), aeGel: h.R(.45, 1), palMode: 0, relief: .05, lit: .12, drift: .4 }, { palette: 1, name: 'Orbs' })], fx: { bloom: h.R(.15, .3), bloomThr: .85, vig: .05, grain: .02 } };
+    } },
+    aeroReef: { name: 'Aqua Reef', make(h) {
+      const sea = hexPal(h, [['Tropical', '04305e,0a6fae,1fb4d8,8ceae8,ffffff'], ['Deep aqua', '021e4a,0a4f9a,1f98dc,86d8f6,ffffff'], ['Turquoise', '033c4c,0a8590,2fcabc,a8f4d8,ffffff']]), fish = hexPal(h, [['Reef', '101820,ff7a1a,ffc61f,2f6bff,ffffff'], ['Tang', '0c1420,1f5fff,ffd21f,ff4f6a,ffffff'], ['Coral fish', '141018,ff4f7a,ff9a2f,8f4fe0,ffffff']]);
+      return { palettes: [sea, fish], bg: palHex(sea, .3), layers: [layer('aero', { aeMode: 2, aeDense: h.R(.8, 1.3), scale: h.R(.95, 1.2), palMode: 0, relief: .05, lit: .15, drift: .6 }, { name: 'Water' }),
+        layer('aero', { aeMode: 3, aeDense: h.R(.8, 1.3), palMode: 0, relief: .06, lit: .15, drift: .4 }, { palette: 1, name: 'Fish' })], fx: { bloom: h.R(.25, .45), bloomThr: .75, vig: .15, grain: .02 } };
+    } },
+    aeroRibbons: { name: 'Light Ribbons', make(h) {
+      const back = hexPal(h, [['Aero blue', '02143a,0a4a9a,1f9ad8,7fe0e8'], ['Aero green', '02241c,0a6a4a,2fb86a,b8f08a'], ['Aero teal', '021f30,06607a,1fb0b0,9af0d0'], ['Aero violet', '12083a,3a2a9a,6a6fe0,a8d8ff']]), pal = hexPal(h, [['Aurora gel', '1f9ae8,2fe0d0,7af08a,d8f86a,ffffff'], ['Cool glow', '2f6bff,2fc0ff,6ff0f0,b8ffd8,ffffff'], ['Warm glow', '2fb8f0,6af0b8,f0f07a,ffb86a,ffffff']]);
+      return { palettes: [back, pal], bg: palHex(back, .2), layers: [layer('gradient', { gType: h.pick([0, 1, 5]), rot: h.R(-60, 60), palMode: 0 }, { name: 'Glass' }),
+        layer('aero', { aeMode: 4, aeDense: h.R(.6, 1.4), rot: h.R(-35, 35), scale: h.R(.95, 1.4), palMode: 0, drift: .5 }, { palette: 1, name: 'Ribbons' }),
+        layer('stars', { stDensity: .14, stSize: .8, stGlow: 1.1, stFlare: .35, stLayers: 2, drift: .3 }, { solid: '#ffffff', blend: 2, name: 'Sparkle' })], fx: { bloom: h.R(.35, .6), bloomThr: .65, vig: .12, grain: .02 } };
+    } },
+    aeroDew: { name: 'Dewy Leaf', make(h) {
+      const pal = grass(h);
+      return { palettes: [pal], bg: palHex(pal, .5), layers: [layer('aero', { aeMode: 5, aeDense: h.R(.75, 1.4), scale: h.R(.95, 1.3), rot: h.R(-180, 180), palMode: 0, relief: .10, lit: .25, drift: .1 }, { mat: 'Satin', name: 'Leaf and dew' })], fx: { bloom: h.R(.2, .35), bloomThr: .82, vig: .2, grain: .02 } };
+    } },
+    metroFlourish: { name: 'Metro Flourish', make(h) {
+      const pal = metroPal(h), back = metroBack(h);
+      return { palettes: [back, pal], bg: palHex(back, .3), layers: [layer('gradient', { gType: h.pick([0, 1]), rot: h.R(-50, 50), palMode: 0 }, { name: 'Fade' }),
+        layer('stripes', { lnMode: 2, lnDuty: h.R(.35, .55), lnVar: 0, lnCut: 1, scale: h.R(.10, .16), rot: 45, opacity: h.R(.3, .55), mask: 2, maskSize: .6, maskFeather: 1, maskRot: h.R(-180, 180) }, { solid: palHex(pal, h.pick([1 / 6, 2 / 6, 3 / 6])), name: 'Halftone' }),
+        layer('metro', { mtMode: 0, mtDense: h.R(.75, 1.25), rot: h.R(-180, 180), palMode: 0, drift: .3 }, { palette: 1, name: 'Metro Flourish' })], fx: { vig: 0, grain: .02 } };
+    } },
+    metroRings: { name: 'Metro Rings', make(h) {
+      const pal = metroPal(h), back = metroBack(h);
+      return { palettes: [back, pal], bg: palHex(back, .3), layers: [layer('gradient', { gType: h.pick([0, 1]), rot: h.R(-50, 50), palMode: 0 }, { name: 'Fade' }),
+        layer('rays', { ryMode: 0, ryCount: h.I(10, 22), ryCut: 1, ryVar: 0, ryTwist: h.pick([0, 0, h.R(-1.2, 1.2)]), ox: h.R(-.4, .4), oy: h.R(-.3, .3), opacity: h.R(.10, .24) }, { solid: '#ffffff', name: 'Burst' }),
+        layer('metro', { mtMode: 1, mtDense: h.R(.75, 1.35), palMode: 0, drift: .3 }, { palette: 1, name: 'Metro Rings' })], fx: { vig: 0, grain: .02 } };
+    } },
+    metroArrows: { name: 'Metro Arrows', make(h) {
+      const pal = metroPal(h), back = metroBack(h);
+      return { palettes: [back, pal], bg: palHex(back, .3), layers: [layer('gradient', { gType: h.pick([0, 1]), rot: h.R(-50, 50), palMode: 0 }, { name: 'Fade' }),
+        layer('stripes', { lnMode: 2, lnDuty: h.R(.35, .55), lnVar: 0, lnCut: 1, scale: h.R(.10, .16), rot: 45, opacity: h.R(.3, .55), mask: 2, maskSize: .6, maskFeather: 1, maskRot: h.R(-180, 180) }, { solid: palHex(pal, h.pick([1 / 6, 2 / 6, 3 / 6])), name: 'Halftone' }),
+        layer('metro', { mtMode: 2, mtDense: h.R(.7, 1.5), rot: h.pick([0, 0, h.R(-40, 40)]), scale: h.R(.95, 1.25), palMode: 0, drift: .3 }, { palette: 1, name: 'Metro Arrows' })], fx: { vig: 0, grain: .02 } };
+    } },
+    metroSkyline: { name: 'Metro Skyline', make(h) {
+      const pal = metroPal(h), back = metroBack(h);
+      return { palettes: [back, pal], bg: palHex(back, .3), layers: [layer('gradient', { gType: h.pick([0, 1]), rot: h.R(-50, 50), palMode: 0 }, { name: 'Fade' }),
+        layer('rays', { ryMode: 0, ryCount: h.I(10, 22), ryCut: 1, ryVar: 0, ryTwist: h.pick([0, 0, h.R(-1.2, 1.2)]), ox: h.R(-.4, .4), oy: h.R(-.3, .3), opacity: h.R(.10, .24) }, { solid: '#ffffff', name: 'Burst' }),
+        layer('metro', { mtMode: 3, mtDense: h.R(.75, 1.3), scale: h.R(.95, 1.15), palMode: 0, drift: .3 }, { palette: 1, name: 'Metro Skyline' })], fx: { vig: 0, grain: .02 } };
+    } },
+    metroSound: { name: 'Metro Sound', make(h) {
+      const pal = metroPal(h), back = metroBack(h);
+      return { palettes: [back, pal], bg: palHex(back, .3), layers: [layer('gradient', { gType: h.pick([0, 1]), rot: h.R(-50, 50), palMode: 0 }, { name: 'Fade' }),
+        layer('rays', { ryMode: 0, ryCount: h.I(10, 22), ryCut: 1, ryVar: 0, ryTwist: h.pick([0, 0, h.R(-1.2, 1.2)]), ox: h.R(-.4, .4), oy: h.R(-.3, .3), opacity: h.R(.10, .24) }, { solid: '#ffffff', name: 'Burst' }),
+        layer('stripes', { lnMode: 2, lnDuty: h.R(.35, .55), lnVar: 0, lnCut: 1, scale: h.R(.10, .16), rot: 45, opacity: h.R(.3, .55), mask: 2, maskSize: .6, maskFeather: 1, maskRot: h.R(-180, 180) }, { solid: palHex(pal, h.pick([1 / 6, 2 / 6, 3 / 6])), name: 'Halftone' }),
+        layer('metro', { mtMode: 4, mtDense: h.R(.8, 1.3), rot: h.R(-12, 12), palMode: 0, drift: .3 }, { palette: 1, name: 'Metro Sound' })], fx: { vig: 0, grain: .02 } };
     } }
   };
 
