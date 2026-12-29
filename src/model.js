@@ -119,6 +119,9 @@ const Model = (() => {
   const pigments = h => h.pick([['Interference', '0c1230,2346b8,18b8c8,c86be8,ffd9f2'], ['Peacock', '04161c,04606b,17a88f,3a5bd8,e9f6c8'], ['Copper mine', '1c0a08,7a2a18,d06a35,f2b26a,fff0d2'], ['Orchid', '1a0826,6a1f8f,d14fb4,ff9fb8,fff0e6'], ['Champagne', '2a1d18,8f6a52,d8b48a,f3dcc0,fffaf0'], ['Beetle wing', '07100a,0f5a34,58a83c,c7a531,f8efb8'], ['Galaxy', '080616,34208a,a43fd0,f06a9a,ffe3b0']].map(x => Color.fromHexList(x[0], x[1])));
   const hexPal = (h, list) => { const x = h.pick(list); return Color.fromHexList(x[0], x[1]); };
   const cloth = h => hexPal(h, [['Workwear', '101216,24395c,7a2f2a,c9a15c,e9edf2'], ['Raincoat', '14130e,d9a21a,2c5a6b,e8d9b8,eef1f4'], ['Bomber', '0d100e,3c4a2e,a8511f,20262b,e6e9ec'], ['Candy jacket', '1a1020,e2508f,5f5fd6,ffc27a,f3f4f8'], ['Soft pastel', '3a3444,b9a4dc,8fc7c0,f2b8a8,f6f6f8'], ['Leather', '0a0808,2a1a16,5a2a1e,8a6242,e4e6ea']]);
+  /* raw concrete: shadow, dark, mid, pale, then the colour of a lit window */
+  const beton = h => hexPal(h, [['Beton brut', '121316,45464a,86847f,bcb8af,ffd48a'], ['Overcast', '0f1216,3c444d,7b858e,b4bcc2,ffe3b0'], ['Warm cast', '17120f,51453c,96857a,cdbdae,ffc36a'], ['Rose aggregate', '180f12,59434a,a3868a,dcc2bd,ffd9a0'], ['Sodium night', '08090d,262a33,535a66,8b929d,ff9a3a'], ['Red oxide', '160a08,5a2a20,a45a44,d99a80,ffe0a8']]);
+  const brutalSky = h => hexPal(h, [['Flat grey', '9aa3aa,c4cacd,dfe1de'], ['Hard blue', '1f4f9a,4f8fd0,b8d8ea'], ['Smog', 'b88a5a,dcb98a,f0dcb8'], ['Late sun', '7a3a5a,e07a5a,ffc88a'], ['Oxblood', '4a0f14,a8281f,e8603a'], ['Green dusk', '1c3a34,5f8f78,cfdcb0']]);
   const RECIPES = {
     silkDunes: { name: 'Silk Dunes', make(h) {
       const pal = h.pal(h.pick(['night', 'vivid', 'vivid']));
@@ -1153,6 +1156,41 @@ const Model = (() => {
       return { palettes: [pal, dk], bg: '#05050a', layers: [layer('gradient', { gType: 1, invert: 1, scale: 1.3, palMode: 0, palScale: .4 }, { palette: 1, name: 'Dark hall' }),
         layer('noise', { nWarp: .6, nOct: 5, nContrast: 1.6, scale: 1.2, palMode: 0, palScale: .5, opacity: .35 }, { palette: 1, blend: 2, name: 'Haze' }),
         layer('showtime', { swMode: 4, swDense: h.R(.6, 1.5), swGlow: h.R(.8, 1.4), scale: h.R(.95, 1.3), emit: .3, drift: 1, palMode: 0 }, { blend: 0, name: 'Blades' })], fx: { bloom: h.R(.5, .85), bloomThr: .55, vig: .35, grain: .07 } };
+    } },
+    /* ---- brutalism ---- */
+    towerBlock: { name: 'Tower Block', make(h) {
+      const pal = beton(h);
+      return { palettes: [pal], bg: palHex(pal, .4), layers: [layer('brutal', { brMode: 0, brDense: h.R(.7, 1.4), brWear: h.R(.5, 1.4), rot: h.pick([0, 0, h.R(-18, 18)]), relief: .10, lit: .35, palMode: 0 }, { mat: 'Matte paper', name: 'Tower Block' })], fx: { bloom: .12, bloomThr: .85, vig: .3, grain: .09 } };
+    } },
+    monolith: { name: 'Monolith', make(h) {
+      const sky = brutalSky(h);
+      const pal = beton(h);
+      return { palettes: [pal, sky], bg: palHex(sky, .5), layers: [layer('gradient', { gType: 0, palMode: 0, invert: h.I(0, 1), gNoise: .1 }, { palette: 1, name: 'Sky' }),
+        layer('brutal', { brMode: 1, brDense: h.R(.6, 1.6), brWear: h.R(.5, 1.4), scale: h.R(.9, 1.2), relief: .10, lit: .35, palMode: 0 }, { mat: 'Matte paper', name: 'Monolith' })], fx: { vig: h.R(.2, .35), grain: .09 } };
+    } },
+    waffleCeiling: { name: 'Waffle Ceiling', make(h) {
+      const pal = beton(h);
+      return { palettes: [pal], bg: palHex(pal, .4), layers: [layer('brutal', { brMode: 2, brDense: h.R(.65, 1.35), brWear: h.R(.5, 1.4), rot: h.pick([0, 45, h.R(-25, 25)]), relief: .10, lit: .35, palMode: 0 }, { mat: 'Matte paper', name: 'Waffle Ceiling' })], fx: { bloom: h.R(.25, .45), bloomThr: .75, vig: .35, grain: .09 } };
+    } },
+    stackedDwellings: { name: 'Stacked Dwellings', make(h) {
+      const pal = beton(h);
+      return { palettes: [pal], bg: palHex(pal, .4), layers: [layer('brutal', { brMode: 3, brDense: h.R(.65, 1.4), brWear: h.R(.5, 1.4), rot: h.pick([0, 0, h.R(-12, 12)]), relief: .10, lit: .35, palMode: 0 }, { mat: 'Matte paper', name: 'Stacked Dwellings' })], fx: { bloom: .12, bloomThr: .85, vig: .25, grain: .09 } };
+    } },
+    concreteStairs: { name: 'Concrete Stairs', make(h) {
+      const pal = beton(h);
+      return { palettes: [pal], bg: palHex(pal, .4), layers: [layer('brutal', { brMode: 4, brDense: h.R(.6, 1.5), brWear: h.R(.5, 1.4), rot: h.R(-8, 8), relief: .10, lit: .35, palMode: 0 }, { mat: 'Matte paper', name: 'Concrete Stairs' })], fx: { vig: h.R(.2, .35), grain: .09 } };
+    } },
+    ribbedDrums: { name: 'Ribbed Drums', make(h) {
+      const pal = beton(h);
+      return { palettes: [pal], bg: palHex(pal, .4), layers: [layer('brutal', { brMode: 5, brDense: h.R(.6, 1.4), brWear: h.R(.5, 1.4), rot: h.pick([0, 0, h.R(-20, 20), 90]), relief: .10, lit: .35, palMode: 0 }, { mat: 'Matte paper', name: 'Ribbed Drums' })], fx: { bloom: .12, bloomThr: .85, vig: .3, grain: .09 } };
+    } },
+    neoBrutalist: { name: 'Neo-Brutalist', make(h) {
+      const pal = hexPal(h, [['Loud', '0b0b0c,ff5fa2,ffd02e,4f7bff,f4efe4,ffffff'], ['Tomato', '0b0b0c,ff4b2b,ffc93c,2fc28f,fdf3e1,ffffff'], ['Grape soda', '0b0b0c,9b5cff,ffe14a,ff7ab8,efe9ff,ffffff'], ['Mint', '0b0b0c,16c79a,ff8a5c,8f8cff,e6f7ef,ffffff'], ['Sky', '0b0b0c,2fa8ff,ffb52e,ff5d5d,e4f1fb,ffffff'], ['Mustard', '0b0b0c,e8a800,f05a28,3a8f86,f6e7b4,fffdf5']]);
+      return { palettes: [pal], bg: palHex(pal, .8), layers: [layer('brutal', { brMode: 6, brDense: h.R(.75, 1.4), brWear: h.R(.5, 1.3), rot: h.pick([0, 0, 0, h.R(-10, 10)]), palMode: 0 }, { name: 'Cards' })], fx: { vig: 0, grain: .06 } };
+    } },
+    brutalType: { name: 'Brutal Type', make(h) {
+      const pal = hexPal(h, [['Red poster', '0c0b0b,5a1410,e8301c,b9b2a4,f0eadb'], ['Hazard', '0c0c0a,5a4a05,ffd400,a8a79c,f2f0e6'], ['Ultramarine', '08090f,14207a,2f48ff,aeb2bd,f0f0ea'], ['Concrete print', '0f0f10,3a3a3c,e85a1f,a09d96,dad6cc'], ['Acid green', '090b08,2c4a08,b4f01a,a6aa9c,eef0e4'], ['Pink slip', '0d090b,6a1238,ff4f94,b8a9ac,f5e9e6']]);
+      return { palettes: [pal], bg: palHex(pal, 1), layers: [layer('brutal', { brMode: 7, brDense: h.R(.7, 1.5), brWear: h.R(.2, 1.3), rot: h.pick([0, 0, 0, 90, h.R(-14, 14)]), palMode: 0 }, { name: 'Type' })], fx: { vig: .06, grain: .13 } };
     } }
   };
 

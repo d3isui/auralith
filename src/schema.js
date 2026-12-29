@@ -280,6 +280,8 @@ const TYPES = {
     ps('wdMode', 'Material', ['Raked sand', 'Whiskers', 'Hair', 'Horns', 'Tusks'], 0), pf('wdDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.35] }), pf('wdFlow', 'Flow and texture', 0, 1.6, 1, { r: [.6, 1.3], tip: 'Bend of the sand lines, whiskers and hair; depth of the ridges and cracks' })] },
   showtime: { name: 'Showtime', desc: 'Marquee bulbs, avant-garde geometry, a neon beach strip, hazard armour and energy blades', alpha: true, params: [
     ps('swMode', 'Scene', ['Marquee', 'Avant-garde', 'Neon coast', 'Hazard armour', 'Energy blades'], 0), pf('swDense', 'Density', .4, 2.2, 1, { log: true, r: [.75, 1.35] }), pf('swGlow', 'Glow / wear', 0, 1.8, .9, { r: [.5, 1.3] })] },
+  brutal: { name: 'Brutalism', desc: 'Raw concrete towers, coffers, stairs and drums, plus loud neo-brutalist graphics and type', alpha: true, params: [
+    ps('brMode', 'Form', ['Tower block', 'Monoliths', 'Waffle ceiling', 'Stacked dwellings', 'Stairs', 'Ribbed drums', 'Neo-brutalist cards', 'Huge type'], 0), pf('brDense', 'Density', .4, 2.5, 1, { log: true, r: [.75, 1.35] }), pf('brWear', 'Weathering', 0, 1.8, .8, { r: [.4, 1.3], tip: 'Water stains and pits in the concrete, outline weight on the cards, worn ink on the type' })] },
   graph: { name: 'Node Graph', desc: 'Your own generator, wired from source, math and domain nodes', graph: true, params: [] }
 };
 for (const t in TYPES) {
