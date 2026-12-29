@@ -111,6 +111,9 @@ const Model = (() => {
       layer('blacklight', { blMode: mode, blDense: h.R(.85, 1.35), blGlow: h.R(.5, 1.2), blDust: h.R(.3, .8), blPile: .7, rot: h.R(-35, 35) * ([1, 2, 9].includes(mode) ? .5 : 1), scale: h.R(.9, 1.2), palMode: 0, drift: .4 }, { name: 'Pattern' }),
       layer('blacklight', { blMode: 10, blPile: h.R(.55, .85) }, { solid: '#ffffff', blend: 1, name: 'Carpet pile' })], fx: { bloom: h.R(.25, .45), bloomThr: .65, vig: h.R(.2, .35), grain: .06 } };
   }
+  /* the acid palettes: dark-to-fluorescent ramps and all-out rainbows */
+  const acidDark = h => h.pick([['Toxic', '040704,0c3a12,2cc01e,b4ff1a,f3ff94'], ['Battery', '030809,00584f,00dc98,c4ff00,fbffd0'], ['Rave', '08040f,4f14c8,ff1fa8,ff7a1a,dcff24'], ['Ultraviolet', '06030f,2c0a8a,8a2bff,ff4de1,c8ff3d'], ['Antifreeze', '02080c,003f7a,00b4ff,2bffc6,e6ff5a']].map(x => Color.fromHexList(x[0], x[1])));
+  const acidLoud = h => h.pick([['Lysergic', '24004d,ff0a9c,ff6a00,e9ff00,00f59a,0a6bff'], ['Litmus', 'd8124f,ff8a00,f6f01a,1fc64a,1563ff,7a1fd1'], ['Sour', '1a4d00,7be600,f2ff1f,ff4fa3,7a1fff,14d9ff'], ['Highlighter', '3a0066,ff2d78,ffb300,ccff00,00e0c0,3d5bff'], ['Sherbet burn', '5a0fb0,ff3fa4,ff9d3c,f7ff5c,4dffb8,38a3ff']].map(x => Color.fromHexList(x[0], x[1])));
   const RECIPES = {
     silkDunes: { name: 'Silk Dunes', make(h) {
       const pal = h.pal(h.pick(['night', 'vivid', 'vivid']));
@@ -930,7 +933,53 @@ const Model = (() => {
     atomicLanes: { name: 'Atomic Lanes', make: h => rinkCarpet(h, 6) },
     geoClash: { name: 'Geo Clash', make: h => rinkCarpet(h, 7) },
     fireworkFloor: { name: 'Firework Floor', make: h => rinkCarpet(h, 8) },
-    cinemaLobby: { name: 'Cinema Lobby', make: h => rinkCarpet(h, 9) }
+    cinemaLobby: { name: 'Cinema Lobby', make: h => rinkCarpet(h, 9) },
+    /* ---- acid ---- */
+    chromeThorns: { name: 'Chrome Thorns', make(h) {
+      const pal = h.pick([Color.fromHexList('Chrome', 'b9c0cc,e8ecf2,ffffff'), Color.fromHexList('Chrome', 'b9c0cc,e8ecf2,ffffff'), Color.fromHexList('Tinted chrome', 'b7a6ff,ffd0f4,e6ffb0')]), back = acidDark(h);
+      return { palettes: [pal, back], bg: palHex(back, .7), layers: [layer('noise', { nWarp: h.R(.4, .9), nOct: 3, nContrast: 1.4, scale: h.R(.8, 1.5), palMode: 0, palOff: h.pick([0, .2, .3]), palScale: .8 }, { palette: 1, name: 'Acid wash' }),
+        layer('acid', { acMode: 0, acDense: h.R(.8, 1.25), acMelt: h.R(.3, 1.2), rot: h.R(-20, 20), relief: h.R(.38, .6), envRef: 1, bri: 1.25, palMode: 0, shOp: .6, shDist: .016, shBlur: .008, drift: .3, irid: h.pick([0, 0, .5]) }, { mat: 'Polished chrome', name: 'Thorns' })], light: { env: h.pick([0, 0, 0, 4]), envInt: 1.25 }, fx: { bloom: h.R(.2, .4), bloomThr: .85, vig: .2, grain: .08 } };
+    } },
+    acidTunnel: { name: 'Acid Tunnel', make(h) {
+      const pal = h.chance(.75) ? acidLoud(h) : acidDark(h);
+      return { palettes: [pal], bg: '#0a0610', layers: [layer('acid', { acMode: 1, acBands: h.R(2.5, 5), acDense: h.R(.8, 1.25), acTrip: h.R(.7, 1.5), acLine: h.pick([0, .7, 1, 1.3]), ox: h.R(-.35, .35), oy: h.R(-.15, .15), palMode: 2, palScale: 1, drift: .6 }, { name: 'Tunnel' })], fx: { bloom: h.R(.15, .35), bloomThr: .75, vig: .15, grain: .07, ca: h.R(0, .2) } };
+    } },
+    toxicSlime: { name: 'Toxic Slime', make(h) {
+      const pal = h.pick([Color.fromHexList('Ooze', '0a2a04,1f7a0c,58d613,b8ff2a,f6ffc0'), Color.fromHexList('Bubblegum ooze', '3a0430,a80f7a,ff3fae,ff9ad6,fff0fa'), Color.fromHexList('Grape ooze', '16043a,4a12a8,8f3dff,cf9aff,f6ecff'), Color.fromHexList('Radiant ooze', '3a1a00,b85a00,ffae0a,ffe84a,ffffd8')]), back = h.pick([acidDark(h), PAL('Nightshade'), PAL('Deep Space'), PAL('Plum Wine')]);
+      return { palettes: [back, pal], bg: palHex(back, 0), layers: [layer('gradient', { gType: 1, scale: h.R(.9, 1.4), invert: 1, palMode: 0, palScale: .42, gNoise: .3 }, { name: 'Lab dark' }),
+        layer('acid', { acMode: 2, acDense: h.R(.8, 1.2), acMelt: h.R(.8, 1.5), acGlow: h.R(.5, 1.1), scale: h.R(.95, 1.25), relief: .34, coat: .9, envRef: .25, emit: .12, palMode: 0, drift: .2 }, { palette: 1, mat: 'Glossy plastic', name: 'Slime' })], fx: { bloom: h.R(.25, .45), bloomThr: .7, vig: .3, grain: .06 } };
+    } },
+    acidBurn: { name: 'Acid Burn', make(h) {
+      const pal = acidDark(h);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('acid', { acMode: 3, acDense: h.R(.7, 1.25), acTrip: h.R(.6, 1.5), acMelt: h.R(.8, 1.35), acGlow: h.R(.6, 1.3), rot: h.R(-180, 180), relief: .42, lit: .7, palMode: 0 }, { mat: 'Satin', name: 'Corrosion' })], fx: { bloom: h.R(.4, .7), bloomThr: .6, vig: .3, grain: .08 } };
+    } },
+    blotterArt: { name: 'Blotter Art', make(h) {
+      const pal = acidLoud(h);
+      return { palettes: [pal], bg: h.pick(['#efe9dc', '#17101f', '#f3e9f5']), layers: [layer('acid', { acMode: 4, acDense: h.R(.75, 1.35), acTrip: h.R(.6, 1.5), acLine: h.R(.5, 1.2), acMelt: h.pick([0, .6, 1]), rot: h.pick([0, 0, h.R(-12, 12)]), relief: .12, palMode: 0, shOp: .3, shDist: .006, shBlur: .01, drift: .3 }, { mat: 'Matte paper', name: 'Blotter sheet' })], fx: { vig: .15, grain: .1, fade: .04 } };
+    } },
+    acidRain: { name: 'Acid Rain', make(h) {
+      const pal = acidDark(h);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('gradient', { gType: 0, palMode: 0, palScale: h.R(.3, .45), gNoise: .3 }, { name: 'Toxic sky' }),
+        layer('noise', { nWarp: .7, nOct: 5, nContrast: 1.7, scale: h.R(.9, 1.5), stretch: .8, palMode: 0, palScale: .55, opacity: h.R(.35, .6), mask: 2, maskSize: .55, maskFeather: 1 }, { blend: 2, name: 'Fumes' }),
+        layer('acid', { acMode: 5, acDense: h.R(.8, 1.3), acTrip: h.R(0, 1.6), acGlow: h.R(.6, 1.3), palMode: 0, emit: .2, drift: 1 }, { name: 'Rain' })], fx: { bloom: h.R(.4, .7), bloomThr: .55, vig: .35, grain: .08 } };
+    } },
+    warpGrid: { name: 'Warp Grid', make(h) {
+      const pal = h.chance(.5) ? acidDark(h) : acidLoud(h), g = h.pick(['#050507', '#08030f', '#020a08']);
+      return { palettes: [pal], bg: g, layers: [layer('acid', { acMode: 6, acDense: h.R(.8, 1.3), acBands: h.R(4, 7), acTrip: h.R(1, 1.7), acMelt: h.pick([0, .6, 1, 1.4]), acLine: h.R(.8, 1.5), acGlow: h.R(.5, 1.2), rot: h.pick([0, 0, 45, h.R(-30, 30)]), palMode: 0, palOff: .12, palScale: .88, drift: .6 }, { name: 'Grid' })], fx: { bloom: h.R(.4, .7), bloomThr: .5, vig: .3, grain: .08, ca: h.R(0, .25) } };
+    } },
+    liquidLight: { name: 'Liquid Light Show', make(h) {
+      const pal = acidLoud(h);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('acid', { acMode: 7, acDense: h.R(.75, 1.25), acTrip: h.R(.8, 1.6), rot: h.R(-180, 180), relief: .22, coat: .6, envRef: .12, lit: .45, emit: .1, palMode: 0, drift: .5 }, { mat: 'Satin', name: 'Oils' })], fx: { bloom: h.R(.25, .45), bloomThr: .7, vig: .35, grain: .08 } };
+    } },
+    tracers: { name: 'Tracers', make(h) {
+      const pal = acidLoud(h), back = h.pick([['#0b0712', acidDark(h)], ['#0b0712', acidDark(h)], ['#f4efe2', Color.fromHexList('Paper', 'f4efe2,fff9ec')]]);
+      return { palettes: [pal, back[1]], bg: back[0], layers: [layer('gradient', { gType: 1, invert: 1, scale: 1.2, palMode: 0, palScale: back[0] === '#f4efe2' ? 1 : .3 }, { palette: 1, name: 'Backdrop' }),
+        layer('acid', { acMode: 8, acDense: h.R(1.2, 2), acTrip: h.R(.4, 1.5), acBands: h.R(3, 7), acLine: h.pick([0, .6, 1]), scale: h.R(1, 1.35), rot: h.R(-25, 25), palMode: 0, drift: .4 }, { name: 'Tracers' })], fx: { bloom: .12, bloomThr: .85, vig: .15, grain: .1 } };
+    } },
+    acidBassline: { name: 'Acid Bassline', make(h) {
+      const pal = acidDark(h);
+      return { palettes: [pal], bg: palHex(pal, 0), layers: [layer('acid', { acMode: 9, acDense: h.R(.75, 1.25), acTrip: h.R(.9, 1.6), acLine: h.R(.7, 1.3), acGlow: h.R(.6, 1.3), rot: h.pick([0, 0, 0, h.R(-20, 20)]), palMode: 0, emit: .15, drift: .8 }, { name: 'Bassline' })], fx: { bloom: h.R(.45, .75), bloomThr: .5, vig: .35, grain: .08 } };
+    } }
   };
 
   function fromRecipe(id, rng, base) {
